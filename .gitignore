@@ -10,3 +10,7 @@
 /pc/plugins/50-sports/*.png
 __pycache__/
 !/.gitattributes
+# The preview site (GitHub Pages)
+!/index.html
+!/.nojekyll
+!/docs/

@@ -1,23 +1,43 @@
 # ESP-skjerm
 
-PC-en tegner bildet, og et ESP32-kort viser det og sender trykk tilbake. USB-kabelen brukes når den er i, ellers WiFi.
+A small touch screen for your PC. The PC draws the picture, an ESP32 board shows it and sends your taps back.
+The USB cable is used when it is plugged in, otherwise WiFi.
 
-**[Last ned for Windows](https://github.com/imzondax/esp-skjerm/releases/latest/download/esp-skjerm-windows.zip)**
+**[Try the screens in your browser](https://imzondax.github.io/esp-skjerm/)** · **[Download for Windows](https://github.com/imzondax/esp-skjerm/releases/latest/download/esp-skjerm-windows.zip)**
 
-Passer bare til kortet **NiceMCU-32S-DEV 2.8" IPS** (ESP32, ST7789-skjerm, CST816D-touch). Trenger Chrome eller Edge på PC-en.
+![The program: pages on the left, live preview in the middle, button actions on the right](docs/window-simrig.png)
 
-## Kom i gang
-1. Pakk ut zip-filen og koble kortet til med USB.
-2. Start `esp-skjerm.exe` og trykk «Innstillinger».
-3. Velg COM-port, skriv inn WiFi hvis du vil bruke det, og trykk «Skriv firmware».
+| | | |
+| --- | --- | --- |
+| ![Media page](docs/screen-media.png) | ![Sim rig page](docs/screen-simrig.png) | ![Sports page](docs/screen-sports.png) |
+| ![Formula 1 page](docs/screen-formula1.png) | ![PC page](docs/screen-pc.png) | ![Clock page](docs/screen-clock.png) |
 
-«Skriv firmware» erstatter programmet som ligger på kortet. Programmet er ikke signert, så Windows kan advare om ukjent utgiver.
+## What it does
+- Shows media, sim racing buttons, upcoming sports, Formula 1 sessions, PC load and a clock.
+- Buttons on the screen send media keys or shortcuts that you choose.
+- Changes page by itself. You can also swipe, pause or lock a page.
+- Shows a live preview in the Windows program, and can keep running in the background.
+- Every page is a plain HTML file. [Make your own](pc/PLUGINS.md), or import one from a zip file.
 
-## Innhold
-- [`pc/`](pc/README.md): Windows-programmet i Rust, med plugins og datakilder.
-- [Lag en plugin](pc/PLUGINS.md): guide med eksempel.
-- `esp-view/`: firmwaren (PlatformIO).
+The program and its pages are in Norwegian.
 
-Alle på samme nettverk kan sende bilder til kortet. Bruk det bare på et nett du stoler på.
+## Requirements
+- The **NiceMCU-32S-DEV 2.8" IPS** board (ESP32, ST7789 display, CST816D touch). Other boards do not work.
+- Windows with Chrome or Edge.
 
-Skjermoppsettet bygger på eksempelkode fra NiceMCU (MIT, se `esp-view/LICENSE-NiceMCU.txt`). JPEG-dekoding: [JPEGDEC](https://github.com/bitbank2/JPEGDEC).
+## Get started
+1. Unpack the zip file and connect the board with USB.
+2. Start `esp-skjerm.exe` and press **Innstillinger** (Settings).
+3. Choose the COM port, add WiFi if you want it, and press **Skriv firmware** (Write firmware).
+
+Writing the firmware replaces the program on the board. ESP-skjerm is not signed, so Windows may warn about an unknown publisher.
+
+## In this repository
+- [`pc/`](pc/README.md): the Windows program in Rust, with plugins and data sources.
+- [`pc/PLUGINS.md`](pc/PLUGINS.md): how to make a plugin.
+- `esp-view/`: the firmware (PlatformIO).
+- `index.html` and `docs/`: the preview site.
+
+Anyone on the same network can send pictures to the board. Use it only on a network you trust.
+
+The display setup is based on example code from NiceMCU (MIT, see `esp-view/LICENSE-NiceMCU.txt`). JPEG decoding: [JPEGDEC](https://github.com/bitbank2/JPEGDEC).

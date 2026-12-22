@@ -1,22 +1,24 @@
-# Lag en plugin
+# Make a plugin
 
-En plugin er en vanlig nettside på 320 × 240 piksler. PC-en tegner den, ESP32-en viser den og sender trykk tilbake.
-Du trenger bare HTML, CSS og litt JavaScript. Du trenger ikke bygge programmet på nytt.
+A plugin is an ordinary web page of 320 × 240 pixels. The PC draws it, the ESP32 shows it and sends taps back.
+All you need is HTML, CSS and a little JavaScript. You do not have to build the program again.
 
-## Kom i gang
-1. Trykk **Ny side** til venstre i programmet. Det lager `plugins/90-ny-side-1/index.html` ved siden av `esp-skjerm.exe`.
-2. Åpne filen i Notisblokk eller VS Code.
-3. Endre noe og lagre. Skjermen oppdateres med en gang.
-4. Gi mappen et eget navn, for eksempel `60-kaffe`. Navnet kan bare ha `a-z`, `A-Z`, `0-9`, `-` og `_`.
+The program is in Norwegian, so its button names are given with a translation.
 
-Nye sider legges nederst i listen. Endre rekkefølgen med pilene.
+## Get started
+1. Press **Ny side** (New page) on the left in the program. It creates `plugins/90-ny-side-1/index.html` next to `esp-skjerm.exe`.
+2. Open the file in Notepad or VS Code.
+3. Change something and save. The display updates at once.
+4. Give the folder a name of its own, for example `60-coffee`. Only `a-z`, `A-Z`, `0-9`, `-` and `_` are allowed.
 
-## Et helt eksempel
-Lagre dette som `plugins/60-kaffe/index.html`. Siden teller kopper, viser CPU-bruken og har en knapp for musikk.
+New pages are added at the bottom of the list. Change the order with the arrows.
+
+## A complete example
+Save this as `plugins/60-coffee/index.html`. The page counts cups, shows the CPU load and has a button for music.
 
 ```html
 <!doctype html>
-<html lang="nb">
+<html lang="en">
 <meta charset="utf-8">
 <style>
   body { margin: 0; width: 320px; height: 240px; box-sizing: border-box; padding: 12px; display: grid; gap: 10px;
@@ -28,17 +30,17 @@ Lagre dette som `plugins/60-kaffe/index.html`. Siden teller kopper, viser CPU-br
   #cpu { color: #979fc6; font-size: 16px; text-align: center; }
 </style>
 
-<!-- En knapp som bare siden selv bruker -->
+<!-- A button that only the page itself uses -->
 <button id="cup"></button>
-<!-- En knapp som styrer PC-en -->
-<button data-btn="musikk" data-media="PlayPause">Spill / pause</button>
+<!-- A button that controls the PC -->
+<button data-btn="music" data-media="PlayPause">Play / pause</button>
 <div id="cpu"></div>
 
 <script>
   const cup = document.getElementById('cup'), cpu = document.getElementById('cpu');
-  const show = () => cup.textContent = `Kaffe: ${localStorage.getItem('kaffe') || 0}`;
+  const show = () => cup.textContent = `Coffee: ${localStorage.getItem('coffee') || 0}`;
   cup.onclick = () => {
-    localStorage.setItem('kaffe', Number(localStorage.getItem('kaffe') || 0) + 1);
+    localStorage.setItem('coffee', Number(localStorage.getItem('coffee') || 0) + 1);
     show();
   };
   async function update() {
@@ -46,7 +48,7 @@ Lagre dette som `plugins/60-kaffe/index.html`. Siden teller kopper, viser CPU-br
       const pc = await (await fetch('/api/pc')).json();
       cpu.textContent = `CPU ${Math.round(pc.cpu)} %`;
     } catch {
-      cpu.textContent = 'Ingen data';
+      cpu.textContent = 'No data';
     }
   }
   show();
@@ -56,51 +58,52 @@ Lagre dette som `plugins/60-kaffe/index.html`. Siden teller kopper, viser CPU-br
 </html>
 ```
 
-## Knapper
-| Skriv dette i HTML-en | Da skjer dette |
+## Buttons
+| Write this in the HTML | What happens |
 | --- | --- |
-| `data-btn="min_knapp"` | Knappen dukker opp til høyre i programmet, der brukeren velger handling: medietast eller hurtigtast. |
-| `data-media="PlayPause"` | Handlingen knappen har til brukeren velger noe annet. Også `Next`, `Previous`, `VolumeUp`, `VolumeDown` og `Mute`. |
-| `data-toggle` | Av/på-knapp. `aria-pressed` bytter mellom `true` og `false` for hvert trykk. |
-| `aria-label="Navn"` | Navnet i programmet når knappen bare har et ikon. |
+| `data-btn="my_button"` | The button appears on the right in the program, where the user picks an action: a media key or a shortcut. |
+| `data-media="PlayPause"` | The action the button has until the user picks another. Also `Next`, `Previous`, `VolumeUp`, `VolumeDown` and `Mute`. |
+| `data-toggle` | An on/off button. `aria-pressed` switches between `true` and `false` on every tap. |
+| `aria-label="Name"` | The name in the program when the button has only an icon. |
 
-- `data-media` og `data-toggle` virker bare sammen med `data-btn`. Hver `data-btn` på siden må ha sitt eget navn.
-- En plugin kan ikke bestemme hurtigtaster selv. Det gjør brukeren i programmet.
-- Vis at en av/på-knapp er på med CSS: `[aria-pressed=true] { background: #2b86ff; }`. Den teller trykk og vet ikke hva som
-  faktisk er på i spillet.
-- Vanlige `click` og `pointerdown` virker også, for knapper som bare siden bruker.
-- Et langt drag sidelengs (80 piksler) bytter side. Unngå brede glidebrytere.
-- Lag knapper på minst 44 × 44 piksler, så de er lette å treffe.
+- `data-media` and `data-toggle` only work together with `data-btn`. Every `data-btn` on a page needs its own name.
+- A plugin cannot choose shortcuts itself. The user does that in the program.
+- Show that an on/off button is on with CSS: `[aria-pressed=true] { background: #2b86ff; }`. It counts taps and does not know
+  what is really on in the game.
+- Ordinary `click` and `pointerdown` also work, for buttons that only the page uses.
+- A long sideways drag (80 pixels) changes page. Avoid wide sliders.
+- Make buttons at least 44 × 44 pixels, so they are easy to hit.
 
-## Data fra PC-en
-Hent med `fetch('/api/navn')`. Svaret er JSON.
+## Data from the PC
+Read it with `fetch('/api/name')`. The answer is JSON.
 
-| Adresse | Innhold | Oppdateres |
+| Address | Content | Updated |
 | --- | --- | --- |
-| `/api/pc` | `cpu` (prosent), `ram_used` og `ram_total` (byte) | hvert sekund |
-| `/api/media` | `title`, `artist`, `art` (bilde til `img.src`, eller `null`), `playing`, `position` og `length` (sekunder). Hele svaret er `null` når ingenting spilles. | to ganger i sekundet |
-| `/api/sports` | `events`: liste med `category` (`ManUtd`, `Ufc`, `Formula1`), `title`, `subtitle`, `start_time_utc` og `venue` (kan være `null`) | hvert 45. minutt, kan endres |
+| `/api/pc` | `cpu` (percent), `ram_used` and `ram_total` (bytes) | every second |
+| `/api/media` | `title`, `artist`, `art` (a picture for `img.src`, or `null`), `playing`, `position` and `length` (seconds). The whole answer is `null` when nothing is playing. | twice a second |
+| `/api/sports` | `events`: a list with `category` (`ManUtd`, `Ufc`, `Formula1`), `title`, `subtitle`, `start_time_utc` and `venue` (may be `null`) | every 45 minutes, can be changed |
 
-- Rett etter oppstart kan svaret være 404. Bruk `try`/`catch`, som i eksemplet.
-- `new Date(event.start_time_utc)` gir tiden i PC-ens tidssone.
-- Du kan også hente fra internett, hvis nettstedet tillater det (CORS). Hent sjelden, og vis noe fornuftig uten nett.
-- Trenger du andre data fra PC-en, må de lages i Rust. Se «Ny datakilde» i [README](README.md).
+- Right after the program starts, the answer can be 404. Use `try`/`catch`, as in the example.
+- `new Date(event.start_time_utc)` gives the time in the PC's time zone.
+- You can also read from the internet if the site allows it (CORS). Do it rarely, and show something sensible without a connection.
+- Other data from the PC has to be added in Rust. See “New data source” in the
+  [README](https://github.com/imzondax/esp-skjerm/blob/main/pc/README.md).
 
-## Godt å vite
-- Siden lastes på nytt hver gang den vises. Bruk `localStorage` for det som skal huskes.
-- `localStorage` deles av alle plugins, så bruk egne navn. Det kan forsvinne hvis Windows rydder i midlertidige filer.
-- Legg bilder og andre filer i samme mappe og bruk vanlige adresser: `<img src="logo.png">`.
-- Bare det som endrer seg, sendes til skjermen. Små endringer går raskt, mens animasjoner over hele skjermen hakker.
-- Tekst under 13 piksler er vanskelig å lese på skjermen.
+## Good to know
+- The page loads again every time it is shown. Use `localStorage` for anything it must remember.
+- All plugins share `localStorage`, so use names of your own. It can be lost if Windows cleans up temporary files.
+- Put pictures and other files in the same folder and use ordinary addresses: `<img src="logo.png">`.
+- Only what changes is sent to the display. Small changes are fast, but full-screen animations stutter.
+- Text below 13 pixels is hard to read on the display.
 
-## Finn feil
-Mens programmet kjører, åpne `http://127.0.0.1:8787/plugins/60-kaffe/` i Chrome og trykk F12 for å se feilmeldinger.
-`data-btn`-knappene gjør ingenting der, men resten virker som på skjermen.
+## Find mistakes
+While the program is running, open `http://127.0.0.1:8787/plugins/60-coffee/` in Chrome and press F12 to see error messages.
+Buttons with `data-btn` do nothing there, but the rest works as on the display.
 
-## Del pluginen
-1. Høyreklikk på mappen og velg **Komprimer til ZIP-fil**.
-2. Mottakeren åpner **Innstillinger** nederst til venstre, trykker **Velg zip-fil …** og velger filen.
+## Share your plugin
+1. Right-click the folder and choose **Compress to ZIP file**.
+2. The other person opens **Innstillinger** (Settings) at the bottom left, presses **Velg zip-fil …** (Choose zip file) and picks it.
 
-En zip-fil kan ha flere plugins, hver i sin mappe. Finnes navnet fra før, blir ingenting importert og ingenting overskrevet.
+A zip file can hold several plugins, each in its own folder. If a name is already in use, nothing is imported and nothing is replaced.
 
-**Sikkerhet:** En plugin kan bruke internett og lese dataene over, for eksempel hva du spiller av. Importer bare fra noen du stoler på.
+**Security:** A plugin can use the internet and read the data above, such as what you are playing. Import only from people you trust.

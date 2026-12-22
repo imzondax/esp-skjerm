@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESP-skjerm: a small touch screen for your PC</title>
+<meta name="description" content="Turn a 2.8-inch ESP32 board into a touch screen for your PC. Every screen is an HTML page. Try them here.">
+<meta property="og:title" content="ESP-skjerm: a small touch screen for your PC">
+<meta property="og:image" content="https://imzondax.github.io/esp-skjerm/docs/window-simrig.png">
+<link rel="icon" href="docs/logo.png">
+<style>
+  :root { --bg: #090b1a; --card: #151a33; --line: #2f3660; --text: #f2f4ff; --muted: #a9b1d6; --blue: #6db4ff; --scale: 1.4; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; color-scheme: dark; }
+  body { margin: 0; color: var(--text); font: 17px/1.6 "Segoe UI", system-ui, sans-serif;
+         background: var(--bg) linear-gradient(170deg, #162054, #0b0e22 640px, var(--bg) 900px) no-repeat; }
+  main, header, footer { width: min(1120px, 100% - 40px); margin: 0 auto; }
+  h1, h2 { line-height: 1.12; letter-spacing: -.02em; text-wrap: balance; margin: 0 0 18px; }
+  h1 { font-size: clamp(36px, 5vw, 56px); font-weight: 650; }
+  h2 { font-size: clamp(27px, 3.4vw, 36px); font-weight: 650; }
+  p { margin: 0 0 16px; max-width: 62ch; }
+  a { color: var(--blue); text-underline-offset: 3px; }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+  header { display: flex; align-items: center; gap: 24px; padding: 20px 0; }
+  header b { display: flex; align-items: center; gap: 10px; margin-right: auto; font-size: 18px; }
+  header a { color: var(--text); text-decoration: none; }
+  header a:hover { text-decoration: underline; }
+  section { padding: 72px 0; }
+  .hero { display: grid; grid-template-columns: 1fr auto; gap: 56px; align-items: center; padding: 48px 0 72px; }
+  .hero p { font-size: 19px; color: #d5daf5; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 28px 0 20px; }
+  .actions a { padding: 12px 20px; border: 1px solid var(--line); border-radius: 12px; color: #fff; font-weight: 600;
+               text-decoration: none; background: var(--card); }
+  .actions a:hover { border-color: var(--blue); }
+  .actions a:first-child { border-color: transparent; background: linear-gradient(120deg, #1b6fd6, #7441dc); }
+  .hero .small, .small { font-size: 15px; color: var(--muted); }
+
+  /* The display. The pages inside are always 320 x 240. */
+  .demo { width: calc(320px * var(--scale) + 36px); }
+  .device { padding: 17px; border: 1px solid #3a4272; border-radius: 26px; background: linear-gradient(150deg, #242a49, #0d1022);
+            box-shadow: 0 30px 70px #0009; }
+  .screen { position: relative; overflow: hidden; width: calc(320px * var(--scale)); height: calc(240px * var(--scale));
+            border-radius: 8px; background: #000; }
+  .screen iframe { position: absolute; inset: 0 auto auto 0; width: 320px; height: 240px; border: 0;
+                   scale: var(--scale); transform-origin: 0 0; }
+  .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 18px 0 10px; }
+  .tabs button { padding: 8px 13px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--muted);
+                 font: inherit; font-size: 15px; cursor: pointer; }
+  .tabs button:hover { color: #fff; }
+  .tabs [aria-pressed=true] { border-color: var(--line); background: var(--card); color: #fff; }
+  #said { min-height: 1.6em; margin: 0 auto; text-align: center; font-size: 15px; color: var(--muted); }
+
+  .shot { display: block; width: 100%; height: auto; margin-top: 28px; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 24px 60px #0008; }
+  .notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin: 32px 0 0; }
+  .notes dt { font-weight: 650; }
+  .notes dd { margin: 4px 0 0; color: var(--muted); }
+  .screens { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px 24px; margin-top: 32px; }
+  figure { margin: 0; }
+  .screens img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; }
+  figcaption { margin-top: 10px; font-size: 15px; line-height: 1.5; color: var(--muted); }
+  figcaption b { display: block; font-size: 17px; color: var(--text); }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
+  .split > * { min-width: 0; }
+  pre { margin: 0; padding: 20px; overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: #0d1124;
+        font: 14px/1.65 "Cascadia Code", Consolas, monospace; }
+  code { font-family: "Cascadia Code", Consolas, monospace; font-size: .92em; }
+  ol { margin: 0; padding-left: 22px; }
+  li { margin-bottom: 10px; padding-left: 6px; }
+  footer { padding: 28px 0 48px; border-top: 1px solid var(--line); color: var(--muted); font-size: 15px; }
+  @media (max-width: 1000px) {
+    .hero, .split { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+    .demo { margin: 0 auto; }
+    .screens { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 640px) {
+    :root { --scale: 1; }
+    body { font-size: 16px; }
+    section { padding: 48px 0; }
+    .hero { padding: 24px 0 48px; }
+    .demo { width: 338px; }
+    .device { padding: 8px; border-radius: 18px; }
+    .notes, .screens { grid-template-columns: 1fr; gap: 24px; }
+    header a:not(:last-child) { display: none; }
+  }
+  @media (max-width: 379px) { :root { --scale: .8; } .demo { width: 274px; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+
+<header>
+  <b><img src="docs/logo.png" alt="" width="34" height="34">ESP-skjerm</b>
+  <a href="#program">The program</a>
+  <a href="#make">Make a page</a>
+  <a href="https://github.com/imzondax/esp-skjerm">GitHub</a>
+</header>
+
+<main>
+<section class="hero">
+  <div>
+    <h1>A small touch screen for your PC</h1>
+    <p>ESP-skjerm turns a 2.8-inch ESP32 board into an extra screen for music, sports, PC load and shortcut buttons.
+       Every screen is an HTML page, so you can make your own.</p>
+    <div class="actions">
+      <a href="https://github.com/imzondax/esp-skjerm/releases/latest/download/esp-skjerm-windows.zip">Download for Windows</a>
+      <a href="https://github.com/imzondax/esp-skjerm">See the code</a>
+    </div>
+    <p class="small">Free. Made for one board, the NiceMCU-32S-DEV 2.8" IPS. The program and its pages are in Norwegian.</p>
+  </div>
+  <div class="demo">
+    <div class="device"><div class="screen" id="screen"></div></div>
+    <div class="tabs" id="tabs" role="group" aria-label="Choose a page"></div>
+    <p id="said" role="status">These are the real pages with example data. Tap the buttons.</p>
+  </div>
+</section>
+
+<section id="program">
+  <h2>You see and control it from Windows</h2>
+  <p>The window shows exactly what is on the display. Click in the preview and it counts as a tap.</p>
+  <img class="shot" src="docs/window-simrig.png" width="1200" height="790" loading="lazy"
+       alt="The program: a list of pages on the left, a live preview of the sim racing buttons in the middle, and the action for each button on the right.">
+  <dl class="notes">
+    <div><dt>Buttons do what you choose</dt><dd>Give each one a media key or a shortcut such as <code>ctrl+shift+m</code>. Set a hold time to avoid accidental taps.</dd></div>
+    <div><dt>Pages change by themselves</dt><dd>Set how long each one stays, change the order, pause, or lock a page while you play.</dd></div>
+    <div><dt>USB or WiFi</dt><dd>The cable is used when it is plugged in, otherwise WiFi. Close the window and it keeps running by the clock.</dd></div>
+  </dl>
+</section>
+
+<section>
+  <h2>Six pages to start with</h2>
+  <div class="screens">
+    <figure><img src="docs/screen-media.png" width="320" height="240" loading="lazy" alt="Song title, cover, progress and playback buttons"><figcaption><b>Media</b>What is playing, with cover and controls. Works with Spotify, browsers and more.</figcaption></figure>
+    <figure><img src="docs/screen-simrig.png" width="320" height="240" loading="lazy" alt="Nine sim racing buttons, two of them lit"><figcaption><b>Sim rig</b>Nine buttons for racing games. Pit limiter, wipers and lights stay lit until the next tap.</figcaption></figure>
+    <figure><img src="docs/screen-sports.png" width="320" height="240" loading="lazy" alt="The next football match, UFC event and Formula 1 session"><figcaption><b>Sports</b>The next Manchester United match, UFC event and Formula 1 session, in your time zone.</figcaption></figure>
+    <figure><img src="docs/screen-formula1.png" width="320" height="240" loading="lazy" alt="All sessions of a Formula 1 weekend with times"><figcaption><b>Formula 1</b>Every session of the weekend, from practice to the race. Tap for the next one.</figcaption></figure>
+    <figure><img src="docs/screen-pc.png" width="320" height="240" loading="lazy" alt="Processor and memory use as two bars"><figcaption><b>PC</b>Processor and memory use, updated every second.</figcaption></figure>
+    <figure><img src="docs/screen-clock.png" width="320" height="240" loading="lazy" alt="Clock, date and days until Christmas Eve"><figcaption><b>Clock</b>Time, date and the days left until Christmas Eve.</figcaption></figure>
+  </div>
+</section>
+
+<section id="make" class="split">
+  <div>
+    <h2>Make a page with plain HTML</h2>
+    <p>Put an <code>index.html</code> in a folder and it shows up on the display. Save a change and it updates at once.</p>
+    <p>Add <code>data-btn</code> to turn an element into a button you can assign in the program. PC load, music and sports are ready to
+       <code>fetch</code>.</p>
+    <p><a href="https://github.com/imzondax/esp-skjerm/blob/main/pc/PLUGINS.md">Read the plugin guide</a></p>
+  </div>
+<pre><code>&lt;button data-btn="music" data-media="PlayPause"&gt;
+  Play / pause
+&lt;/button&gt;
+&lt;div id="cpu"&gt;&lt;/div&gt;
+
+&lt;script&gt;
+  setInterval(async () =&gt; {
+    const pc = await (await fetch('/api/pc')).json();
+    cpu.textContent = `CPU ${Math.round(pc.cpu)} %`;
+  }, 1000);
+&lt;/script&gt;</code></pre>
+</section>
+
+<section>
+  <h2>Share pages as zip files</h2>
+  <p>Import a zip file or a folder from the settings page. It never replaces a page you already have.
+     A page can use the internet and read what your PC shares with it, so import only from people you trust.</p>
+  <img class="shot" src="docs/window-settings.png" width="1200" height="790" loading="lazy"
+       alt="The settings page with plugin import at the top and ESP32 setup below.">
+</section>
+
+<section class="split" style="align-items: start">
+  <div>
+    <h2>Get started</h2>
+    <ol>
+      <li><a href="https://github.com/imzondax/esp-skjerm/releases/latest/download/esp-skjerm-windows.zip">Download the zip file</a>, unpack it and connect the board with USB.</li>
+      <li>Start <code>esp-skjerm.exe</code> and press <b>Innstillinger</b> (Settings).</li>
+      <li>Choose the COM port, add WiFi if you want it, and press <b>Skriv firmware</b> (Write firmware). This replaces what is on the board.</li>
+    </ol>
+    <p class="small">Needs Windows with Chrome or Edge. The program is not signed, so Windows may warn about an unknown publisher.</p>
+  </div>
+  <div>
+    <h2>How it works</h2>
+    <p>A hidden Chrome or Edge draws the page. A program written in Rust sends only the parts of the picture that changed, and the board
+       sends your taps back.</p>
+    <p>All the heavy work happens on the PC, so the board's small memory does not limit what a page can do.</p>
+  </div>
+</section>
+</main>
+
+<footer>Anyone on the same network can send pictures to the board. Use it only on a network you trust.</footer>
+
+<script>
+// Shows the real plugin pages from pc/plugins with made-up data in place of the program's /api.
+const PAGES = [
+  ['media', 'Media', '30-media'], ['simrig', 'Sim rig', '40-simrig'], ['sports', 'Sports', '50-sports'],
+  ['formula1', 'Formula 1', '55-formel1'], ['pc', 'PC', '20-pc'], ['clock', 'Clock', '10-klokke'],
+];
+const said = document.getElementById('said'), screen = document.getElementById('screen'), tabs = document.getElementById('tabs');
+const text = url => fetch(url).then(r => r.ok ? r.text() : Promise.reject(new Error(r.status)));
+
+const cover = (sky, sun) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50"><path fill="${sky}" d="M0 0h50v50H0z"/><circle cx="25" cy="28" r="11" fill="${sun}"/><path fill="#140f33" d="M0 34h50v16H0z"/></svg>`);
+const TRACKS = [
+  { title: 'Night Drive', length: 214, art: cover('#3b2a7d', '#ffb26b') },
+  { title: 'First Light', length: 187, art: cover('#1f6f8b', '#ffe08a') },
+];
+const music = { track: 0, playing: true, at: 97, since: Date.now() };
+const position = () => (music.at + (music.playing ? (Date.now() - music.since) / 1000 : 0)) % TRACKS[music.track].length;
+function key(name) {
+  if (name === 'PlayPause') Object.assign(music, { at: position(), playing: !music.playing, since: Date.now() });
+  if (name === 'Next' || name === 'Previous') Object.assign(music, { track: 1 - music.track, at: 0, since: Date.now() });
+}
+
+function events() {
+  const at = (days, hour, minute = 0) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hour, minute, 0, 0); return d; };
+  const event = (category, title, subtitle, start, venue) => ({ category, title, subtitle, start_time_utc: start.toISOString(), venue });
+  const weekend = (day, title, venue, sessions) => sessions.map(([name, d, h, m]) => event('Formula1', title, name, at(day + d, h, m), venue));
+  return [
+    event('ManUtd', "Man Utd vs Nott'm Forest", 'Premier League', at(3, 17, 30), 'Old Trafford'),
+    event('Ufc', 'UFC Fight Night: Rodriguez vs Garcia', 'Hovedkort', at(9, 2), 'American Airlines Center'),
+    ...weekend(5, 'Bahrain GP', 'Sakhir', [['Trening 1', 0, 12, 30], ['Sprintkvalifisering', 0, 16, 30], ['Sprint', 1, 13], ['Kvalifisering', 1, 17], ['Løp', 2, 16]]),
+    ...weekend(19, 'Japanese GP', 'Suzuka', [['Trening 1', 0, 4, 30], ['Trening 2', 0, 8], ['Trening 3', 1, 4, 30], ['Kvalifisering', 1, 8], ['Løp', 2, 7]]),
+  ];
+}
+const sports = { events: events(), fetched: new Date().toISOString() };
+const API = {
+  pc: () => ({ cpu: 24 + 14 * Math.sin(Date.now() / 2300) + 5 * Math.sin(Date.now() / 700), ram_used: 14.2 * 2 ** 30, ram_total: 32 * 2 ** 30 }),
+  media: () => ({ ...TRACKS[music.track], artist: 'Example Artist', playing: music.playing, position: position() }),
+  sports: () => sports,
+};
+
+// Called from the page in the frame.
+window.demo = {
+  data: url => API[url.split('/').pop()](),
+  tap(button) {
+    stay();
+    const { btn, media } = button.dataset, name = button.getAttribute('aria-label') || button.textContent.trim();
+    if (media) key(media);
+    said.textContent = media ? `On your PC: the ${media.replace(/(?!^)[A-Z]/g, c => ' ' + c.toLowerCase()).toLowerCase()} media key`
+                             : `On your PC: the shortcut you chose for “${name}”`;
+  },
+};
+const bridge = `
+  window.fetch = async url => new Response(JSON.stringify(parent.demo.data(url)));
+  window.espZones = () => {};
+  addEventListener('click', e => {
+    const button = e.target.closest('[data-btn]');
+    if (button) { parent.demo.tap(button); espFired(button.dataset.btn); }
+  });`;
+
+let current = -1, wanted = 0, timer = 0;
+const zones = text('pc/src/zones.js');
+async function show(index) {
+  if (index === current) return;
+  wanted = index;
+  [...tabs.children].forEach((tab, i) => tab.setAttribute('aria-pressed', i === index));
+  let page;
+  try {
+    const [html, script] = await Promise.all([text(`pc/plugins/${PAGES[index][2]}/index.html`), zones]);
+    page = html.replace('<meta charset="utf-8">', () => `<meta charset="utf-8"><script>${bridge}${script}<\/script>`);
+  } catch {
+    said.textContent = 'Could not load this page. The pictures below show what it looks like.';
+    return;
+  }
+  if (wanted !== index) return; // another one was chosen meanwhile
+  const old = [...screen.children], frame = document.createElement('iframe'), from = index > current ? 100 : -100;
+  frame.title = `${PAGES[index][1]} page`;
+  frame.srcdoc = page;
+  if (old.length) frame.style.transform = `translateX(${from}%)`;
+  current = index;
+  frame.onload = () => {
+    frame.style.transform = '';
+    const slide = { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 430, easing: 'ease-in-out' };
+    if (old.length) frame.animate({ transform: [`translateX(${from}%)`, 'none'] }, slide);
+    old.forEach(o => {
+      o.style.transform = `translateX(${-from}%)`;
+      o.animate({ transform: ['none', o.style.transform] }, slide);
+      setTimeout(() => o.remove(), slide.duration); // not onfinish: animations stop in a hidden tab
+    });
+  };
+  screen.append(frame);
+}
+// It changes page by itself, like the display, until the visitor takes over.
+const stay = () => clearInterval(timer);
+PAGES.forEach(([, name], i) => {
+  const tab = tabs.appendChild(document.createElement('button'));
+  tab.textContent = name;
+  tab.onclick = () => { stay(); show(i); };
+});
+const start = PAGES.findIndex(([id]) => '#' + id === location.hash);
+show(Math.max(start, 0));
+if (start < 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  timer = setInterval(() => document.hidden || show((wanted + 1) % PAGES.length), 7000);
+}
+screen.addEventListener('pointerenter', stay);
+</script>
+</html>
