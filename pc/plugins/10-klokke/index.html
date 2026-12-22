@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="nb">
+<meta charset="utf-8">
+<style>
+  body { margin: 0; width: 320px; height: 240px; display: grid; place-content: center; text-align: center;
+         background: #0d2b1f; color: #fff; font-family: "Segoe UI", sans-serif; }
+  #time { font-size: 84px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+  #date { font-size: 20px; margin: 8px 0 18px; }
+  #xmas { font-size: 20px; color: #ffd27a; }
+</style>
+<div id="time"></div><div id="date"></div><div id="xmas"></div>
+<script>
+function draw() {
+  const now = new Date(), set = (id, t) => document.getElementById(id).textContent = t;
+  set('time', now.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' }));
+  set('date', now.toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'long' }));
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let eve = new Date(now.getFullYear(), 11, 24);
+  if (eve < today) eve = new Date(now.getFullYear() + 1, 11, 24);
+  const days = Math.round((eve - today) / 864e5);
+  set('xmas', days === 0 ? 'God jul!' : days === 1 ? '1 dag til julaften' : `${days} dager til julaften`);
+}
+draw(); setInterval(draw, 1000);
+</script>
+</html>

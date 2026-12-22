@@ -1,0 +1,8 @@
+# Only the two public folders; fw/ and backup/ can hold private data.
+/*
+!/.gitignore
+!/README.md
+!/pc/
+!/esp-view/
+__pycache__/
+!/.gitattributes

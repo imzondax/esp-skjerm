@@ -1,0 +1,24 @@
+ESP-skjerm
+==========
+
+PC-en tegner bildet, og ESP32-kortet viser det. USB-kabelen brukes når den er i, ellers WiFi.
+USB er raskest og mest stabilt.
+
+Du trenger:
+- Kortet NiceMCU-32S-DEV 2.8" IPS. Andre ESP32-kort virker ikke.
+- Windows med Chrome eller Edge.
+- For trådløs bruk: et WiFi-nett på 2,4 GHz, det samme som PC-en er på.
+
+Første gang:
+1. Pakk ut hele zip-filen.
+2. Koble kortet til PC-en med en USB-kabel som kan overføre data.
+3. Start esp-skjerm.exe.
+4. Trykk "Sett opp ESP32", velg COM-port og skriv inn WiFi (kan stå tomt med kabel).
+5. Trykk "Skriv firmware" og vent til det står "Ferdig!".
+   Dette erstatter programmet som ligger på kortet.
+
+Ingen COM-port? Installer driveren for CH340 fra wch-ic.com og trykk "Søk på nytt".
+
+Egne sider: lag plugins\30-navn\index.html, 320 x 240 piksler.
+
+Alle på samme nettverk kan sende bilder til kortet. Bruk det bare på et nett du stoler på.

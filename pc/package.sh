@@ -1,0 +1,30 @@
+#!/bin/sh
+# Builds the firmware and the program, and makes dist/esp-skjerm-windows.zip. Run in Git Bash.
+set -e
+cd "$(dirname "$0")"
+
+(cd ../esp-view && python -m platformio run -s)
+mkdir -p firmware
+cp ../esp-view/.pio/build/esp-view/bootloader.bin ../esp-view/.pio/build/esp-view/partitions.bin \
+   ../esp-view/.pio/build/esp-view/firmware.bin \
+   ~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin firmware/
+
+# crt-static: runs without the Visual C++ runtime. Remap: no user name in the exe.
+home=$(cygpath -w ~)
+export RUSTFLAGS="-C target-feature=+crt-static --remap-path-prefix=$home=~"
+cargo build --release --target-dir target/dist
+
+out=dist/esp-skjerm
+rm -rf dist
+mkdir -p "$out"
+cp target/dist/release/esp-skjerm.exe LES-MEG.txt "$out/"
+cp ../esp-view/LICENSE-NiceMCU.txt "$out/"
+cp -r plugins "$out/"
+
+user=$(basename ~)
+if grep -raiq "[/\\\\]$user[/\\\\]" "$out"; then
+  echo "FEIL: brukernavnet ditt ligger i pakken" >&2
+  exit 1
+fi
+(cd dist && python -m zipfile -c esp-skjerm-windows.zip esp-skjerm)
+ls -l dist/esp-skjerm-windows.zip
