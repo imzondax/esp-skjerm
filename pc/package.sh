@@ -14,17 +14,20 @@ home=$(cygpath -w ~)
 export RUSTFLAGS="-C target-feature=+crt-static --remap-path-prefix=$home=~"
 cargo build --release --target-dir target/dist
 
-out=dist/esp-skjerm
-rm -rf dist
-mkdir -p "$out"
-cp target/dist/release/esp-skjerm.exe LES-MEG.txt "$out/"
+# Built outside dist/, because someone may run the program (and keep their own pages) in dist/esp-skjerm.
+out=target/package/esp-skjerm
+rm -rf target/package
+mkdir -p "$out" dist
+cp target/dist/release/esp-skjerm.exe LES-MEG.txt PLUGINS.md "$out/"
 cp ../esp-view/LICENSE-NiceMCU.txt "$out/"
 cp -r plugins "$out/"
+rm -rf "$out/plugins/50-apper" # addresses on the owner's own network
+rm -f "$out"/plugins/50-sports/*.png # logos that are not ours to share
 
 user=$(basename ~)
 if grep -raiq "[/\\\\]$user[/\\\\]" "$out"; then
   echo "FEIL: brukernavnet ditt ligger i pakken" >&2
   exit 1
 fi
-(cd dist && python -m zipfile -c esp-skjerm-windows.zip esp-skjerm)
+(cd target/package && python -m zipfile -c ../../dist/esp-skjerm-windows.zip esp-skjerm)
 ls -l dist/esp-skjerm-windows.zip

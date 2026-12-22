@@ -1,19 +1,30 @@
 // No console window next to the previewer in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod actions;
+mod autostart;
 mod chrome;
-mod device;
+mod config;
 mod flash;
 mod gesture;
+mod import;
+mod keys;
+mod pages;
+mod patch;
+mod protocol;
+mod serial;
 mod server;
 mod services;
-mod usb;
-mod window;
+mod ui;
+mod wifi;
 
-use std::{collections::HashMap, path::PathBuf, sync::Mutex, time::Duration};
+use std::{
+    collections::{HashMap, VecDeque},
+    sync::{Mutex, atomic::AtomicU32},
+    time::{Duration, Instant},
+};
 
 use anyhow::{Context, Result, anyhow};
-use axum::body::Bytes;
 use serde_json::Value;
 use tokio::sync::{mpsc, watch};
 
@@ -30,43 +41,79 @@ pub enum Phase {
 /// Anything that controls the screen; sent by both the ESP32 and the window.
 pub enum Input {
     Touch(Phase, i32, i32),
-    Go(usize),
+    Show(String),
+    Step(isize),
 }
 
 #[derive(Clone, Default)]
 pub struct Status {
-    pub plugins: Vec<String>,
-    pub active: usize,
+    /// Page folders that exist right now. Their order and settings are in the config.
+    pub found: Vec<String>,
+    pub active: String,
+    pub zones: Vec<pages::Zone>,
+    pub pinned: bool,
+    /// When the wait before the next automatic change of page began.
+    pub shown_at: Option<Instant>,
     pub wifi: bool,
     pub usb: bool,
+    /// The ESP32 speaks another version of the protocol and must get our firmware.
+    pub old_firmware: bool,
+    pub last_touch: String,
+    pub log: VecDeque<String>,
     pub error: Option<String>,
 }
 
 /// The only thing the modules share.
 pub struct Hub {
-    pub frame: watch::Sender<Bytes>,
+    /// What the active page looks like now.
+    pub frame: watch::Sender<Option<patch::Shot>>,
     pub status: watch::Sender<Status>,
+    pub config: watch::Sender<config::Config>,
     pub input: mpsc::UnboundedSender<Input>,
     pub data: Mutex<HashMap<&'static str, Value>>,
     pub setup: watch::Sender<flash::Progress>,
+    /// Bumped to make both links drop and connect again.
+    pub reconnect: watch::Sender<u32>,
+    /// Bumped when the program is started again, to bring back a hidden window.
+    pub show: watch::Sender<u32>,
+    /// Counts presses on "Oppdater nå" for the sports page.
+    pub refresh_sports: AtomicU32,
+    /// Frames the ESP32 has drawn, for the FPS readout.
+    pub drawn: AtomicU32,
     /// Held by whoever has the serial port open.
     pub serial: Mutex<()>,
 }
 
-/// Next to the exe in a download; further up (pc/plugins) when run from target/.
-pub fn plugin_dir() -> PathBuf {
-    let exe = std::env::current_exe().unwrap_or_default();
-    exe.ancestors().skip(1).map(|dir| dir.join("plugins")).find(|p| p.is_dir()).unwrap_or_else(|| "plugins".into())
+impl Hub {
+    pub fn log(&self, line: String) {
+        println!("{line}");
+        self.status.send_modify(|s| {
+            s.log.push_front(line);
+            s.log.truncate(50);
+        });
+    }
 }
 
 fn main() -> Result<()> {
+    if server::show_running() {
+        return Ok(());
+    }
+    let mut config = config::load();
+    if let Some(host) = std::env::args().nth(1) {
+        config.host = host;
+    }
     let (input, input_rx) = mpsc::unbounded_channel();
     let hub: &'static Hub = Box::leak(Box::new(Hub {
-        frame: watch::Sender::new(Bytes::new()),
+        frame: watch::Sender::new(None),
         status: watch::Sender::new(Status::default()),
+        config: watch::Sender::new(config),
         input,
         data: Mutex::default(),
         setup: watch::Sender::new(flash::Progress::default()),
+        reconnect: watch::Sender::new(0),
+        show: watch::Sender::new(0),
+        refresh_sports: AtomicU32::new(0),
+        drawn: AtomicU32::new(0),
         serial: Mutex::default(),
     }));
 
@@ -77,21 +124,24 @@ fn main() -> Result<()> {
             hub.status.send_modify(|s| s.error = Some(format!("{e:#}")));
         }
     });
-    let window = window::run(hub, &rt);
+    let window = ui::run(hub, &rt);
     rt.shutdown_timeout(Duration::from_secs(2)); // drops the Chrome child, which kills it
+    if hub.status.borrow().error.is_none() {
+        config::save(&hub.config.borrow())?; // the last half second
+    }
     window.map_err(|e| anyhow!("{e}"))
 }
 
 async fn run(hub: &'static Hub, input: mpsc::UnboundedReceiver<Input>) -> Result<()> {
-    let esp = std::env::args().nth(1).unwrap_or_else(|| "esp-skjerm.local".into());
     let listener = tokio::net::TcpListener::bind(server::ADDR)
         .await
         .with_context(|| format!("{} er opptatt. Kjører programmet allerede?", server::ADDR))?;
+    config::autosave(hub);
     services::start(hub);
-    std::thread::spawn(move || usb::run(hub));
+    std::thread::spawn(move || serial::run(hub));
     tokio::select! {
         r = server::serve(listener, hub) => r,
-        r = chrome::run(hub, input) => r,
-        _ = device::run(hub, &esp) => Ok(()),
+        r = chrome::run(hub, input, Box::new(keys::Keyboard::start())) => r,
+        _ = wifi::run(hub) => Ok(()),
     }
 }

@@ -1,6 +1,6 @@
 // Thin client: shows JPEG frames from the PC program (../pc) and sends touches back.
-// WiFi: PC -> ESP: u32 LE length + JPEG. ESP -> PC: 5 bytes: kind, x u16 LE, y u16 LE.
-// USB:  PC -> ESP: 0xA5 at the start of a line + u32 LE length + u32 LE CRC-32 + JPEG, or a text line.
+// WiFi: PC -> ESP: u32 LE length, u16 x, u16 y, u16 scroll, JPEG, or 0xFF0000nn = brightness nn. ESP -> PC: 5 bytes: kind, x u16 LE, y u16 LE.
+// USB:  PC -> ESP: 0xA5 at the start of a line + u32 LE length, u16 x, u16 y, u16 scroll, u32 CRC-32, JPEG, or a text line.
 //       ESP -> PC: text lines "!<kind> <x> <y>"; other lines are log output.
 #include <Arduino.h>
 #include <ESPmDNS.h>
@@ -24,6 +24,7 @@ namespace {
 
 enum Kind : uint8_t { kDrawn = 0, kDown = 1, kMove = 2, kUp = 3, kAlive = 4, kAgain = 5 };
 
+constexpr uint16_t kVersion = 3;  // same as VERSION in pc/src/protocol.rs
 constexpr uint16_t kPort = 7777;
 constexpr uint32_t kBaud = 2000000;  // same as BAUD in pc/src/usb.rs; the most the CH340C can do
 constexpr uint32_t kMaxFrame = 60000;  // same as MAX_FRAME in pc/src/device.rs
@@ -34,6 +35,7 @@ extern const uint8_t splash_start[] asm("_binary_src_splash_jpg_start");
 extern const uint8_t splash_end[] asm("_binary_src_splash_jpg_end");
 
 esp_lcd_panel_handle_t panel;
+esp_lcd_panel_io_handle_t panel_io;
 SemaphoreHandle_t free_blocks;
 DMA_ATTR uint16_t blocks[2][kBlockPixels];  // one is sent to the panel while the next is decoded
 JPEGDEC jpeg;
@@ -43,6 +45,7 @@ WiFiClient client;
 String ssid, pass;
 bool usb = false;  // the PC program is talking to us over USB
 uint32_t usb_heard = 0;
+uint32_t touch_gap = 0;  // longest time between two looks at the touch panel, for the log
 
 bool on_transfer_done(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t*, void*) {
   BaseType_t woken = pdFALSE;
@@ -50,7 +53,10 @@ bool on_transfer_done(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t*,
   return woken == pdTRUE;
 }
 
+void poll_touch();  // also called while receiving and drawing, or quick taps in that time are lost
+
 int draw_block(JPEGDRAW* d) {
+  poll_touch();
   static int next = 0;
   const size_t pixels = d->iWidth * d->iHeight;
   if(pixels > kBlockPixels) return 0;
@@ -64,15 +70,26 @@ int draw_block(JPEGDRAW* d) {
   return 1;
 }
 
-bool draw_opened_jpeg() {
-  const bool size_ok = jpeg.getWidth() == board::kDisplayWidth && jpeg.getHeight() == board::kDisplayHeight;
+bool draw_opened_jpeg(int x = 0, int y = 0) {
+  const bool size_ok = x + jpeg.getWidth() <= board::kDisplayWidth && y + jpeg.getHeight() <= board::kDisplayHeight;
   if(size_ok) jpeg.setPixelType(RGB565_BIG_ENDIAN);
-  const bool ok = size_ok && jpeg.decode(0, 0, 0);
+  const bool ok = size_ok && jpeg.decode(x, y, 0);
   jpeg.close();
   return ok;
 }
 
+// Shows the picture memory from column x on, wrapping around. The PC slides a new page in with this:
+// it draws a strip where the old page is about to leave, and then scrolls past it.
+void scroll_to(uint16_t x) {
+  static uint16_t now = 0;
+  if(x == now || x >= board::kDisplayWidth) return;
+  now = x;
+  const uint8_t start[] = {static_cast<uint8_t>(x >> 8), static_cast<uint8_t>(x)};
+  esp_lcd_panel_io_tx_param(panel_io, 0x37, start, sizeof start);  // VSCSAD; waits for the drawing to finish
+}
+
 void show_splash() {
+  scroll_to(0);
   if(jpeg.openFLASH(const_cast<uint8_t*>(splash_start), splash_end - splash_start, draw_block)) draw_opened_jpeg();
 }
 
@@ -102,14 +119,13 @@ void init_display() {
   io_config.on_color_trans_done = on_transfer_done;
   io_config.lcd_cmd_bits = 8;
   io_config.lcd_param_bits = 8;
-  esp_lcd_panel_io_handle_t io;
-  ESP_ERROR_CHECK(esp_lcd_new_panel_io_spi(reinterpret_cast<esp_lcd_spi_bus_handle_t>(SPI2_HOST), &io_config, &io));
+  ESP_ERROR_CHECK(esp_lcd_new_panel_io_spi(reinterpret_cast<esp_lcd_spi_bus_handle_t>(SPI2_HOST), &io_config, &panel_io));
 
   esp_lcd_panel_dev_config_t config = {};
   config.reset_gpio_num = GPIO_NUM_NC;
   config.color_space = ESP_LCD_COLOR_SPACE_RGB;
   config.bits_per_pixel = 16;
-  ESP_ERROR_CHECK(esp_lcd_new_panel_st7789(io, &config, &panel));
+  ESP_ERROR_CHECK(esp_lcd_new_panel_st7789(panel_io, &config, &panel));
   ESP_ERROR_CHECK(esp_lcd_panel_init(panel));
   ESP_ERROR_CHECK(esp_lcd_panel_invert_color(panel, true));
   ESP_ERROR_CHECK(esp_lcd_panel_swap_xy(panel, true));
@@ -152,6 +168,7 @@ void poll_touch() {
   static bool down = false;
   static uint16_t x = 0, y = 0;
   if(millis() - last_poll < 15) return;
+  touch_gap = std::max<uint32_t>(touch_gap, millis() - last_poll);
   last_poll = millis();
 
   uint16_t nx, ny;
@@ -169,6 +186,7 @@ void poll_touch() {
 bool read_wifi(uint8_t* out, size_t n) {
   uint32_t progress = millis();
   while(n > 0) {
+    poll_touch();
     const int got = client.available() ? client.read(out, n) : 0;
     if(got > 0) {
       out += got;
@@ -186,6 +204,7 @@ bool read_wifi(uint8_t* out, size_t n) {
 bool read_usb(uint8_t* out, size_t n) {
   uint32_t progress = millis();
   while(n > 0) {
+    poll_touch();
     const size_t got = Serial.read(out, std::min<size_t>(n, Serial.available()));
     if(got > 0) {
       out += got;
@@ -200,18 +219,24 @@ bool read_usb(uint8_t* out, size_t n) {
   return true;
 }
 
-bool draw_frame(uint32_t size) {
+struct __attribute__((packed)) Head {
+  uint32_t size;
+  uint16_t x, y, scroll;
+};
+
+bool draw_frame(const Head& h) {
   const uint32_t start = millis();
-  const bool ok = jpeg.openRAM(frame, size, draw_block) && draw_opened_jpeg();
+  const bool ok = jpeg.openRAM(frame, h.size, draw_block) && draw_opened_jpeg(h.x, h.y);
+  scroll_to(h.scroll);
   if(!ok) Serial.printf("[link] JPEG error %d\n", jpeg.getLastError());
 
   static uint32_t frames = 0, busy_ms = 0, last_log = 0;
   ++frames;
   busy_ms += millis() - start;
   if(millis() - last_log > 10000) {
-    Serial.printf("[link] %.1f fps, draw %u ms, last %u bytes, free heap %u\n", frames * 1000.0f / (millis() - last_log),
-                  busy_ms / frames, size, ESP.getFreeHeap());
-    frames = busy_ms = 0;
+    Serial.printf("[link] %.1f fps, draw %u ms, last %u bytes, touch gap %u ms, free heap %u\n", frames * 1000.0f / (millis() - last_log),
+                  busy_ms / frames, h.size, touch_gap, ESP.getFreeHeap());
+    frames = busy_ms = touch_gap = 0;
     last_log = millis();
   }
   return ok;
@@ -219,21 +244,28 @@ bool draw_frame(uint32_t size) {
 
 void receive_wifi_frame() {
   if(client.available() < 4) return;
-  uint32_t size = 0;  // the ESP32 is little-endian, like the protocol
-  if(!read_wifi(reinterpret_cast<uint8_t*>(&size), 4) || size == 0 || size > kMaxFrame || !read_wifi(frame, size)) {
+  Head h = {};  // the ESP32 is little-endian, like the protocol
+  const bool got_size = read_wifi(reinterpret_cast<uint8_t*>(&h.size), 4);
+  const uint32_t size = h.size;
+  if(got_size && size >> 8 == 0xFF0000) {
+    ledcWrite(kBacklightChannel, size & 0xFF);
+    return;
+  }
+  if(!got_size || size == 0 || size > kMaxFrame || !read_wifi(reinterpret_cast<uint8_t*>(&h.x), sizeof h - 4) || !read_wifi(frame, size)) {
     Serial.printf("[link] bad frame (%u bytes), closing\n", size);
     client.stop();
     return;
   }
-  draw_frame(size);
+  draw_frame(h);
   send_wifi(kDrawn);
 }
 
 void receive_usb_frame() {
-  uint32_t head[2] = {};  // size, CRC-32
-  if(read_usb(reinterpret_cast<uint8_t*>(head), sizeof head) && head[0] > 0 && head[0] <= kMaxFrame &&
-     read_usb(frame, head[0]) && crc32_le(0, frame, head[0]) == head[1]) {
-    draw_frame(head[0]);
+  Head h = {};
+  uint32_t crc = 0;
+  if(read_usb(reinterpret_cast<uint8_t*>(&h), sizeof h) && read_usb(reinterpret_cast<uint8_t*>(&crc), 4) && h.size > 0 &&
+     h.size <= kMaxFrame && read_usb(frame, h.size) && crc32_le(0, frame, h.size) == crc) {
+    draw_frame(h);
     send_usb(kDrawn);
     return;
   }
@@ -242,7 +274,7 @@ void receive_usb_frame() {
   for(uint32_t quiet = millis(); millis() - quiet < 20;) {
     if(Serial.read() >= 0) quiet = millis();
   }
-  send_usb(kAgain);
+  send_usb(kAgain, kVersion);
 }
 
 void keep_wifi() {
@@ -253,7 +285,7 @@ void keep_wifi() {
   WiFi.begin(ssid.c_str(), pass.c_str());
 }
 
-// Frames, "WIFI\t<ssid>\t<password>\n" to save a login, and empty lines as a sign of life.
+// Frames, "BRIGHT\t<0-255>\n", "WIFI\t<ssid>\t<password>\n" to save a login, and empty lines as a sign of life.
 void read_usb_input() {
   static char line[128];  // "WIFI" + 32 + 63 characters and tabs fit
   static size_t n = 0;
@@ -271,10 +303,11 @@ void read_usb_input() {
     if(!usb) {
       usb = true;
       Serial.println("[link] USB connected");
-      send_usb(kAgain);  // our screen may be showing something else
+      send_usb(kAgain, kVersion);  // our screen may be showing something else
     }
     line[n] = 0;
     n = 0;
+    if(strncmp(line, "BRIGHT\t", 7) == 0) ledcWrite(kBacklightChannel, constrain(atoi(line + 7), 0, 255));
     char* const name = strncmp(line, "WIFI\t", 5) == 0 ? line + 5 : nullptr;
     char* const tab = name ? strchr(name, '\t') : nullptr;
     if(!tab || tab == name) continue;
@@ -335,6 +368,7 @@ void loop() {
     client = server.available();
     client.setNoDelay(true);
     linked = true;
+    send_wifi(kAlive, kVersion);
     Serial.println("[link] WiFi connected");
   }
   if(client.connected()) receive_wifi_frame();
@@ -350,8 +384,8 @@ void loop() {
   }
   if(millis() - last_alive > 1000) {
     last_alive = millis();
-    send_wifi(kAlive);
-    if(usb) send_usb(kAlive);
+    send_wifi(kAlive, kVersion);
+    if(usb) send_usb(kAlive, kVersion);
   }
   poll_touch();
   delay(1);

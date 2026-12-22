@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="nb">
+<meta charset="utf-8">
+<style>
+  body { margin: 0; width: 320px; height: 240px; box-sizing: border-box; padding: 8px 10px; display: flex; flex-direction: column;
+         gap: 4px; color: #fff; font-family: "Segoe UI", sans-serif; background: linear-gradient(160deg, #11173a, #090b1a 60%, #0d1436); }
+  header { display: flex; align-items: center; gap: 10px; height: 44px; margin-bottom: 2px; }
+  .logo { flex: none; width: 48px; font-size: 22px; font-weight: 700; color: #ff3b30; }
+  .logo img { display: block; width: 48px; }
+  .name { flex: 1; min-width: 0; }
+  .name div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .title { font-size: 18px; font-weight: 600; line-height: 1.2; }
+  .sub { font-size: 13px; color: #979fc6; }
+  .more { font-size: 22px; color: #6a76b0; }
+  .row { flex: 1; max-height: 34px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border: 1px solid #2f3660;
+         border-radius: 9px; background: linear-gradient(#20264a, #151a33); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .row b { flex: 1; font-weight: 600; }
+  .row span { color: #c3caf0; }
+  .next { border-color: #4aa3ff; background: linear-gradient(135deg, #1d4a9c, #4a2f9c); }
+  .next span { color: #fff; }
+</style>
+<script>
+// Data: services/sports.rs. Shows the sessions that are left of the next weekend; a tap goes on to the one after.
+// Loaded once. Without the picture file the short name stays.
+const logo = document.createElement('div'), img = new Image();
+logo.className = 'logo';
+logo.textContent = 'F1';
+img.onload = () => logo.replaceChildren(img);
+img.src = '../50-sports/Formula1.png';
+
+const DAY = 864e5, midnight = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+let data = { events: [] }, at = 0, last = '';
+
+function weekends() {
+  const list = [];
+  for (const e of data.events.filter(e => e.category === 'Formula1')) {
+    const start = new Date(e.start_time_utc), now = list.at(-1);
+    if (now && now[0].title === e.title && start - now[0].start < 5 * DAY) now.push({ ...e, start });
+    else list.push([{ ...e, start }]);
+  }
+  return list;
+}
+
+function draw() {
+  const list = weekends(), now = new Date(), key = JSON.stringify([list, at, data.fetched, now.getHours(), now.getMinutes()]);
+  if (key === last) return;
+  last = key;
+  const add = (parent, tag, className, text) => {
+    const e = parent.appendChild(document.createElement(tag));
+    e.className = className;
+    e.textContent = text;
+    return e;
+  };
+  document.body.replaceChildren();
+  const head = add(document.body, 'header', '', '');
+  head.append(logo);
+  const name = add(head, 'div', 'name', ''), weekend = list[at % list.length];
+  if (!weekend) return add(name, 'div', 'title', data.fetched ? 'Ingenting planlagt' : 'Henter …');
+  const days = Math.round((midnight(weekend[0].start) - midnight(now)) / DAY);
+  const wait = weekend[0].start <= now ? 'pågår nå' : days === 0 ? 'i dag' : days === 1 ? 'i morgen' : `om ${days} dager`;
+  add(name, 'div', 'title', weekend[0].title);
+  add(name, 'div', 'sub', `${weekend[0].venue} · ${wait}`);
+  if (list.length > 1) add(head, 'div', 'more', '›');
+  weekend.forEach((e, i) => {
+    const row = add(document.body, 'div', i || at % list.length ? 'row' : 'row next', '');
+    add(row, 'b', '', e.subtitle);
+    add(row, 'span', '', e.start.toLocaleDateString('nb-NO', { weekday: 'short', day: 'numeric', month: 'short' }));
+    add(row, 'span', '', e.start.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' }));
+  });
+}
+
+async function load() {
+  try { data = await (await fetch('/api/sports')).json(); } catch {}
+  draw();
+}
+addEventListener('DOMContentLoaded', () => { load(); setInterval(load, 2000); });
+addEventListener('click', () => { at++; draw(); });
+</script>
+<body></body>
+</html>

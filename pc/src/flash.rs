@@ -16,7 +16,7 @@ use espflash::{
 };
 use serialport::{SerialPortType, UsbPortInfo};
 
-use crate::{Hub, usb};
+use crate::{Hub, protocol::BAUD};
 
 /// The gap at 0x9000 is NVS (saved settings), which must survive an update.
 const IMAGES: [(u32, &[u8]); 4] = [
@@ -143,7 +143,7 @@ impl ProgressCallbacks for Bar {
 /// Returns the address the ESP32 got.
 fn send_wifi(port: &UsbPort, line: &str) -> Result<String> {
     // DTR and RTS are wired to reset, so keep both off.
-    let mut serial = serialport::new(&port.name, usb::BAUD)
+    let mut serial = serialport::new(&port.name, BAUD)
         .timeout(Duration::from_secs(1))
         .dtr_on_open(false)
         .open()

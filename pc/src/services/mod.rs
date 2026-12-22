@@ -1,7 +1,10 @@
 //! Data for the plugins. Each service runs on its own thread; pages read it from /api/<name>.
 //! To add one: create a file here that implements `Service`, and list it in `all()`.
 
+mod apps;
+mod media;
 mod pc;
+mod sports;
 
 use std::{thread, time::Duration};
 
@@ -15,12 +18,12 @@ pub trait Service: Send {
     fn poll(&mut self) -> Value;
 }
 
-fn all() -> Vec<Box<dyn Service>> {
-    vec![Box::new(pc::Pc(sysinfo::System::new().expect("systeminfo")))]
+fn all(hub: &'static Hub) -> Vec<Box<dyn Service>> {
+    vec![Box::new(apps::Apps), Box::new(media::Media), Box::new(sports::Sports::new(hub)), Box::new(pc::Pc(sysinfo::System::new().expect("systeminfo")))]
 }
 
 pub fn start(hub: &'static Hub) {
-    for mut service in all() {
+    for mut service in all(hub) {
         thread::spawn(move || {
             loop {
                 let value = service.poll();

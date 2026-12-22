@@ -8,13 +8,14 @@ Passer bare til kortet **NiceMCU-32S-DEV 2.8" IPS** (ESP32, ST7789-skjerm, CST81
 
 ## Kom i gang
 1. Pakk ut zip-filen og koble kortet til med USB.
-2. Start `esp-skjerm.exe` og trykk «Sett opp ESP32».
+2. Start `esp-skjerm.exe` og trykk «Innstillinger».
 3. Velg COM-port, skriv inn WiFi hvis du vil bruke det, og trykk «Skriv firmware».
 
 «Skriv firmware» erstatter programmet som ligger på kortet. Programmet er ikke signert, så Windows kan advare om ukjent utgiver.
 
 ## Innhold
 - [`pc/`](pc/README.md): Windows-programmet i Rust, med plugins og datakilder.
+- [Lag en plugin](pc/PLUGINS.md): guide med eksempel.
 - `esp-view/`: firmwaren (PlatformIO).
 
 Alle på samme nettverk kan sende bilder til kortet. Bruk det bare på et nett du stoler på.

@@ -1,9 +1,9 @@
-//! Renders the active plugin in headless Chrome and publishes its frames as JPEG.
+//! Renders the active plugin in headless Chrome and publishes its frames.
 
 use std::{
     path::{Path, PathBuf},
     process::Stdio,
-    time::{Duration, SystemTime},
+    time::{Duration, Instant},
 };
 
 use anyhow::{Context, Result, bail};
@@ -18,7 +18,14 @@ use tokio::{
 };
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async, tungstenite::Message};
 
-use crate::{HEIGHT, Hub, Input, Phase, WIDTH, gesture::Swipe, plugin_dir, server};
+use crate::{
+    HEIGHT, Hub, Input, Phase, WIDTH,
+    actions::{Action, Binding, Executor, Guard},
+    gesture::Swipe,
+    patch::{Frame, Shot},
+    pages::{self, Zone, Zones},
+    server,
+};
 
 struct Page {
     ws: WebSocketStream<MaybeTlsStream<TcpStream>>,
@@ -61,12 +68,14 @@ impl Page {
         }
     }
 
-    async fn show(&mut self, hub: &Hub, index: usize) -> Result<()> {
-        hub.status.send_modify(|s| s.active = index);
-        let name = hub.status.borrow().plugins[index].clone();
-        let url = format!("http://{}/plugins/{name}/", server::ADDR);
+    async fn show(&mut self, hub: &Hub, id: &str, dir: i32) -> Result<Turning> {
+        hub.status.send_modify(|s| {
+            s.active = id.to_owned();
+            s.zones.clear(); // zones.js in the new page reports its own
+        });
+        let url = format!("http://{}/plugins/{id}/", server::ADDR);
         self.send("Page.navigate", json!({"url": url})).await?;
-        Ok(())
+        Ok(Turning { dir, image: None, zones: None, until: Instant::now() + Duration::from_secs(2) })
     }
 
     async fn mouse(&mut self, phase: Phase, x: i32, y: i32) -> Result<()> {
@@ -79,93 +88,189 @@ impl Page {
         self.send("Input.dispatchMouseEvent", params).await?;
         Ok(())
     }
+
+    /// Lets zones.js light or clear a data-toggle button, but only for a tap that counted.
+    async fn fired(&mut self, zone: &Zone, counted: bool) -> Result<()> {
+        if counted {
+            self.send("Runtime.evaluate", json!({"expression": format!("espFired({})", json!(zone.btn))})).await?;
+        }
+        Ok(())
+    }
 }
 
-pub async fn run(hub: &Hub, mut input: UnboundedReceiver<Input>) -> Result<()> {
-    let mut plugins = scan(&plugin_dir())?;
-    hub.status.send_modify(|s| s.plugins = plugins.0.clone());
+/// The old page stays on the screen until the new one is complete, so nobody sees it load.
+struct Turning {
+    dir: i32,
+    image: Option<Frame>,
+    /// The new page's buttons; they appear together with the page.
+    zones: Option<Vec<Zone>>,
+    until: Instant,
+}
+
+/// How long the slide takes on the ESP32, roughly. Taps in that time could hit a button that isn't there yet.
+const SLIDE: Duration = Duration::from_millis(500);
+
+pub async fn run(hub: &Hub, mut input: UnboundedReceiver<Input>, mut executor: Box<dyn Executor>) -> Result<()> {
+    let mut scan = pages::scan(&pages::dir())?;
+    let publish = |found: &[String]| {
+        hub.status.send_modify(|s| s.found = found.to_vec());
+        hub.config.send_if_modified(|c| pages::merge(&mut c.pages, found));
+    };
+    let first = || {
+        let (config, status) = (hub.config.borrow(), hub.status.borrow());
+        let mut shown = config.pages.iter().filter(|p| status.found.contains(&p.id));
+        shown.clone().find(|p| p.enabled).or(shown.next()).map(|p| p.id.clone()).unwrap_or_default()
+    };
+    publish(&scan.0);
 
     let (_chrome, mut page) = launch().await?; // _chrome: killed on drop
-    page.show(hub, 0).await?;
+    let mut turning = Some(page.show(hub, &first(), 0).await?);
+    let mut turn = (0, 0); // number of page changes, and which way the last one went
+    let mut settled = Instant::now();
 
     let mut swipe = Swipe::default();
+    let mut guard = Guard::default();
+    let mut pressed: Option<(Zone, Instant)> = None;
+    let restart_wait = || hub.status.send_modify(|s| s.shown_at = Some(Instant::now()));
+    restart_wait();
     let mut tick = tokio::time::interval(Duration::from_secs(1));
     loop {
+        let mut go = None;
         tokio::select! {
             msg = page.recv() => {
                 let msg = msg?;
+                let p = &msg["params"];
                 if msg["method"] == "Page.screencastFrame" {
-                    let p = &msg["params"];
-                    let jpeg = BASE64_STANDARD.decode(p["data"].as_str().unwrap_or_default())?;
-                    hub.frame.send_replace(jpeg.into());
                     page.send("Page.screencastFrameAck", json!({"sessionId": p["sessionId"]})).await?;
+                    let png = BASE64_STANDARD.decode(p["data"].as_str().unwrap_or_default())?;
+                    let image: Frame = image::load_from_memory(&png)?.to_rgb8().into();
+                    match &mut turning {
+                        Some(t) => t.image = Some(image),
+                        None => _ = hub.frame.send_replace(Some(Shot { image, turn: turn.0, dir: turn.1 })),
+                    }
+                } else if msg["method"] == "Runtime.bindingCalled" {
+                    // A late report from the previous page is ignored.
+                    let active = hub.status.borrow().active.clone();
+                    match serde_json::from_str::<Zones>(p["payload"].as_str().unwrap_or_default()) {
+                        Ok(report) if report.page == active => {
+                            if let Some(t) = &mut turning {
+                                if t.zones.replace(report.zones).is_none() {
+                                    t.image = None; // may still be the old page
+                                    t.until = Instant::now() + Duration::from_millis(200);
+                                }
+                            } else {
+                                hub.status.send_modify(|s| s.zones = report.zones);
+                            }
+                        }
+                        Ok(_) => {}
+                        Err(e) => hub.log(format!("Feil i knappene på {active}: {e}")),
+                    }
                 } else if !msg["error"].is_null() {
-                    println!("[chrome] {}", msg["error"]);
+                    hub.log(format!("Chrome: {}", msg["error"]));
+                }
+            }
+            // Without a picture there is nothing to show yet; the next one ends the wait.
+            _ = tokio::time::sleep_until(turning.as_ref().map_or_else(Instant::now, |t| t.until).into()),
+                if turning.as_ref().is_some_and(|t| t.image.is_some()) =>
+            {
+                if let Some(Turning { dir, image: Some(image), zones, .. }) = turning.take() {
+                    hub.status.send_modify(|s| s.zones = zones.unwrap_or_default());
+                    if dir != 0 {
+                        turn = (turn.0 + 1, dir);
+                    }
+                    hub.frame.send_replace(Some(Shot { image, turn: turn.0, dir: turn.1 }));
+                    settled = Instant::now() + if dir == 0 { Duration::ZERO } else { SLIDE };
                 }
             }
             Some(event) = input.recv() => {
-                let (count, active) = { let s = hub.status.borrow(); (s.plugins.len(), s.active) };
+                restart_wait(); // never change page under someone's finger
                 match event {
-                    Input::Go(i) if i < count => page.show(hub, i).await?,
-                    Input::Go(_) => {}
-                    Input::Touch(phase, x, y) => match swipe.feed(phase, x, y) {
-                        Some(step) => {
-                            page.mouse(Phase::Up, -10, -10).await?; // off the page, so a swipe never clicks
-                            page.show(hub, (active as isize + step).rem_euclid(count as isize) as usize).await?;
+                    Input::Show(id) => {
+                        let config = hub.config.borrow();
+                        let at = |id: &str| config.pages.iter().position(|p| p.id == id);
+                        let dir = at(&id).cmp(&at(&hub.status.borrow().active)) as i32;
+                        go = Some((id, dir));
+                    }
+                    Input::Step(dir) => go = neighbour(hub, dir),
+                    Input::Touch(phase, x, y) => {
+                        if phase == Phase::Down {
+                            let still = turning.is_none() && Instant::now() >= settled;
+                            let zone = pages::hit(&hub.status.borrow().zones, x, y).filter(|_| still).cloned();
+                            let name = zone.as_ref().map_or(String::new(), |z| format!(" {}", z.btn));
+                            hub.status.send_modify(|s| s.last_touch = format!("{x}, {y}{name}"));
+                            pressed = zone.map(|z| (z, Instant::now()));
+                            // A locked page has no swipes to wait for, so its buttons react at once.
+                            if hub.status.borrow().pinned && let Some((zone, down)) = pressed.take_if(|(z, _)| binding(hub, z).hold_ms == 0) {
+                                page.fired(&zone, fire(hub, &mut guard, &mut *executor, &zone, down)).await?;
+                            }
                         }
-                        None => page.mouse(phase, x, y).await?,
-                    },
+                        if let Some(dir) = swipe.feed(phase, x, y) {
+                            pressed = None;
+                            page.mouse(Phase::Up, -10, -10).await?; // off the page, so a swipe never clicks
+                            if !hub.status.borrow().pinned {
+                                go = neighbour(hub, dir);
+                            }
+                        } else {
+                            page.mouse(phase, x, y).await?;
+                            if phase == Phase::Up && let Some((zone, down)) = pressed.take()
+                                && pages::hit(std::slice::from_ref(&zone), x, y).is_some()
+                            {
+                                page.fired(&zone, fire(hub, &mut guard, &mut *executor, &zone, down)).await?;
+                            }
+                        }
+                    }
                 }
             }
             _ = tick.tick() => {
                 // Keep the last good list while files are being moved around.
-                if let Ok(now) = scan(&plugin_dir()) && now != plugins {
-                    let active = {
-                        let s = hub.status.borrow();
-                        now.0.iter().position(|n| *n == s.plugins[s.active]).unwrap_or(0)
-                    };
-                    hub.status.send_modify(|s| { s.plugins = now.0.clone(); s.active = active; });
-                    plugins = now;
-                    page.show(hub, active).await?;
+                if let Ok(now) = pages::scan(&pages::dir()) && now != scan {
+                    scan = now;
+                    publish(&scan.0);
+                    let active = hub.status.borrow().active.clone();
+                    go = Some(if scan.0.contains(&active) { (active, 0) } else { (first(), 1) });
+                } else {
+                    let (config, status) = (hub.config.borrow(), hub.status.borrow());
+                    let seconds = config.pages.iter().find(|p| p.id == status.active).map_or(15, |p| p.seconds);
+                    let waited = status.shown_at.is_some_and(|t| t.elapsed() >= Duration::from_secs(seconds.into()));
+                    if config.playing && !status.pinned && waited {
+                        go = pages::step(&config.pages, &status.found, &status.active, 1).map(|id| (id, 1));
+                    }
                 }
             }
         }
+        if let Some((id, dir)) = go {
+            pressed = None;
+            restart_wait();
+            tick.reset(); // so the change comes on time and not up to a second late
+            turning = Some(page.show(hub, &id, dir).await?);
+        }
     }
 }
 
-type Scan = (Vec<String>, Vec<(PathBuf, SystemTime)>);
-
-/// Plugin folders in name order, plus every file's timestamp so any edit is noticed.
-fn scan(dir: &Path) -> Result<Scan> {
-    let mut names = Vec::new();
-    let mut files = Vec::new();
-    for entry in std::fs::read_dir(dir).with_context(|| format!("finner ikke mappen {}", dir.display()))? {
-        let entry = entry?;
-        let name = entry.file_name().to_string_lossy().into_owned();
-        // Names go straight into URLs.
-        let safe = name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-        if safe && entry.path().join("index.html").is_file() {
-            names.push(name);
-        }
-        stamps(&entry.path(), &mut files)?;
-    }
-    if names.is_empty() {
-        bail!("ingen plugins i {}", dir.display());
-    }
-    names.sort();
-    files.sort();
-    Ok((names, files))
+fn neighbour(hub: &Hub, dir: isize) -> Option<(String, i32)> {
+    let (config, status) = (hub.config.borrow(), hub.status.borrow());
+    Some((pages::step(&config.pages, &status.found, &status.active, dir)?, dir as i32))
 }
 
-fn stamps(path: &Path, out: &mut Vec<(PathBuf, SystemTime)>) -> Result<()> {
-    if path.is_dir() {
-        for entry in std::fs::read_dir(path)? {
-            stamps(&entry?.path(), out)?;
-        }
-    } else {
-        out.push((path.to_owned(), path.metadata()?.modified()?));
-    }
-    Ok(())
+fn binding(hub: &Hub, zone: &Zone) -> Binding {
+    let (config, status) = (hub.config.borrow(), hub.status.borrow());
+    config.pages.iter().find(|p| p.id == status.active).map(|p| pages::binding(p, zone)).unwrap_or_default()
+}
+
+/// Returns whether the tap counted.
+fn fire(hub: &Hub, guard: &mut Guard, executor: &mut dyn Executor, zone: &Zone, down: Instant) -> bool {
+    let page = hub.status.borrow().active.clone();
+    let binding = binding(hub, zone);
+    let (counted, result) = match guard.check(&page, &zone.btn, &binding, down, Instant::now()) {
+        Err(why) => (false, format!("ignorert, {why}")),
+        Ok(()) if binding.action == Action::None => (true, "ingen handling valgt".into()),
+        Ok(()) => match executor.run(&binding.action) {
+            Ok(()) => (true, format!("{:?}", binding.action)),
+            Err(e) => (false, format!("feilet: {e}")),
+        },
+    };
+    hub.log(format!("{page} / {}: {result}", zone.btn));
+    counted
 }
 
 fn find_browser() -> Result<PathBuf> {
@@ -231,12 +336,15 @@ async fn launch() -> Result<(Child, Page)> {
     page.session = session["sessionId"].as_str().map(Into::into);
 
     page.call("Page.enable", json!({})).await?;
+    page.call("Runtime.enable", json!({})).await?;
+    page.call("Runtime.addBinding", json!({"name": "espZones"})).await?;
+    page.call("Page.addScriptToEvaluateOnNewDocument", json!({"source": include_str!("zones.js")})).await?;
     page.call("Network.enable", json!({})).await?;
     page.call("Network.setCacheDisabled", json!({"cacheDisabled": true})).await?;
     let metrics = json!({"width": WIDTH, "height": HEIGHT, "deviceScaleFactor": 1, "mobile": false});
     page.call("Emulation.setDeviceMetricsOverride", metrics).await?;
     // No everyNthFrame: it can skip the only frame a static page ever draws.
-    let cast = json!({"format": "jpeg", "quality": 85, "maxWidth": WIDTH, "maxHeight": HEIGHT});
+    let cast = json!({"format": "png", "maxWidth": WIDTH, "maxHeight": HEIGHT});
     page.call("Page.startScreencast", cast).await?;
     Ok((child, page))
 }

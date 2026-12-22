@@ -1,0 +1,87 @@
+//! What is playing, from the same source as the Windows volume popup. Works with Spotify, browsers and more.
+
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use base64::{Engine, prelude::BASE64_STANDARD};
+use serde_json::{Value, json};
+use windows::{
+    Media::Control::{
+        GlobalSystemMediaTransportControlsSessionManager as Manager,
+        GlobalSystemMediaTransportControlsSessionMediaProperties as Track,
+        GlobalSystemMediaTransportControlsSessionPlaybackStatus as Playback,
+    },
+    Storage::Streams::DataReader,
+    core::Result,
+};
+
+use super::Service;
+
+pub struct Media;
+
+impl Service for Media {
+    fn name(&self) -> &'static str {
+        "media"
+    }
+
+    fn interval(&self) -> Duration {
+        Duration::from_millis(500)
+    }
+
+    /// null when nothing is playing.
+    fn poll(&mut self) -> Value {
+        now_playing().unwrap_or(Value::Null)
+    }
+}
+
+fn now_playing() -> Result<Value> {
+    let session = Manager::RequestAsync()?.join()?.GetCurrentSession()?;
+    let track = session.TryGetMediaPropertiesAsync()?.join()?;
+    let time = session.GetTimelineProperties()?;
+    let playing = session.GetPlaybackInfo()?.PlaybackStatus()? == Playback::Playing;
+    let length = seconds(time.EndTime()?.Duration);
+    let mut position = seconds(time.Position()?.Duration);
+    if playing {
+        // Apps report the position only now and then.
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs_f64();
+        position += (now - unix(time.LastUpdatedTime()?.UniversalTime)).max(0.0);
+    }
+    Ok(json!({
+        "title": track.Title()?.to_string(),
+        "artist": track.Artist()?.to_string(),
+        // Read every time, as it often arrives a little after the title.
+        "art": art(&track).ok(),
+        "playing": playing,
+        "position": position.min(length),
+        "length": length,
+    }))
+}
+
+/// The cover or thumbnail as a data URL. Fails when there is none.
+fn art(track: &Track) -> Result<String> {
+    let stream = track.Thumbnail()?.OpenReadAsync()?.join()?;
+    let reader = DataReader::CreateDataReader(&stream)?;
+    let mut bytes = vec![0; reader.LoadAsync(stream.Size()?.min(5_000_000) as u32)?.join()? as usize];
+    reader.ReadBytes(&mut bytes)?;
+    Ok(format!("data:{};base64,{}", stream.ContentType()?, BASE64_STANDARD.encode(bytes)))
+}
+
+/// Windows counts in steps of 100 ns ...
+fn seconds(ticks: i64) -> f64 {
+    ticks as f64 / 1e7
+}
+
+/// ... since the year 1601.
+fn unix(ticks: i64) -> f64 {
+    seconds(ticks) - 11_644_473_600.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn windows_time_becomes_unix_time() {
+        assert_eq!(unix(116_444_736_000_000_000), 0.0);
+        assert_eq!(unix(116_444_736_010_000_000), 1.0);
+    }
+}

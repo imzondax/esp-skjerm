@@ -1,0 +1,171 @@
+//! A page is a folder in plugins/ with an index.html: it draws itself and marks its buttons with data-btn.
+
+use std::{
+    fs,
+    os::windows::ffi::OsStrExt,
+    path::{Path, PathBuf},
+    time::SystemTime,
+};
+
+use anyhow::{Context, Result, bail};
+use serde::Deserialize;
+use windows::{Win32::UI::Shell::*, core::PCWSTR};
+
+use crate::{
+    actions::{Action, Binding, MediaKey},
+    config::PageConfig,
+};
+
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Zone {
+    pub btn: String,
+    pub label: String,
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    /// From data-media: what the button does until the user picks something else.
+    pub media: Option<MediaKey>,
+}
+
+/// The user's choice for a button, or else the page's own default.
+pub fn binding(page: &PageConfig, zone: &Zone) -> Binding {
+    let default = || Binding { action: zone.media.map_or(Action::None, Action::Media), ..Default::default() };
+    page.bindings.get(&zone.btn).cloned().unwrap_or_else(default)
+}
+
+/// What zones.js reports.
+#[derive(Deserialize)]
+pub struct Zones {
+    pub page: String,
+    pub zones: Vec<Zone>,
+}
+
+pub fn hit(zones: &[Zone], x: i32, y: i32) -> Option<&Zone> {
+    let (x, y) = (x as f32, y as f32);
+    // The last one is drawn on top.
+    zones.iter().rev().find(|z| x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h)
+}
+
+/// Next to the exe in a download; further up (pc/plugins) when run from target/.
+pub fn dir() -> PathBuf {
+    let exe = std::env::current_exe().unwrap_or_default();
+    exe.ancestors().skip(1).map(|dir| dir.join("plugins")).find(|p| p.is_dir()).unwrap_or_else(|| "plugins".into())
+}
+
+/// Adds settings for new folders. Returns whether anything changed.
+pub fn merge(configs: &mut Vec<PageConfig>, found: &[String]) -> bool {
+    let before = configs.len();
+    for id in found {
+        if !configs.iter().any(|p| p.id == *id) {
+            configs.push(PageConfig { id: id.clone(), ..Default::default() });
+        }
+    }
+    configs.len() != before
+}
+
+/// The next enabled page in a direction (+1 or -1), or None if there is no other.
+pub fn step(configs: &[PageConfig], found: &[String], active: &str, dir: isize) -> Option<String> {
+    let all: Vec<_> = configs.iter().filter(|p| found.contains(&p.id)).collect();
+    let count = all.len() as isize;
+    let at = all.iter().position(|p| p.id == active)? as isize;
+    let next = (1..count).map(|i| all[(at + i * dir).rem_euclid(count) as usize]).find(|p| p.enabled)?;
+    Some(next.id.clone())
+}
+
+/// Creates a folder from the template and returns its name.
+pub fn create() -> Result<String> {
+    let dir = dir();
+    let name = (1..100).map(|n| format!("90-ny-side-{n}")).find(|n| !dir.join(n).exists()).context("for mange nye sider")?;
+    fs::create_dir(dir.join(&name))?;
+    fs::write(dir.join(&name).join("index.html"), include_str!("template.html"))?;
+    Ok(name)
+}
+
+/// Moves a page to the recycle bin, so it can be brought back.
+pub fn delete(id: &str) -> Result<()> {
+    // Windows wants a full path that ends with two zeros.
+    let path = std::path::absolute(dir().join(id))?;
+    let from: Vec<u16> = path.as_os_str().encode_wide().chain([0, 0]).collect();
+    let flags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_WANTNUKEWARNING | FOF_SILENT | FOF_NOERRORUI;
+    let mut job =
+        SHFILEOPSTRUCTW { wFunc: FO_DELETE, pFrom: PCWSTR(from.as_ptr()), fFlags: flags.0 as u16, ..Default::default() };
+    let code = unsafe { SHFileOperationW(&mut job) };
+    if code != 0 || path.exists() {
+        bail!("Windows svarte med kode {code}");
+    }
+    Ok(())
+}
+
+pub type Scan = (Vec<String>, Vec<(PathBuf, SystemTime)>);
+
+/// Plugin folders in name order, plus every file's timestamp so any edit is noticed.
+pub fn scan(dir: &Path) -> Result<Scan> {
+    let mut names = Vec::new();
+    let mut files = Vec::new();
+    for entry in fs::read_dir(dir).with_context(|| format!("finner ikke mappen {}", dir.display()))? {
+        let entry = entry?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        // Names go straight into URLs.
+        let safe = name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+        if safe && entry.path().join("index.html").is_file() {
+            names.push(name);
+        }
+        stamps(&entry.path(), &mut files)?;
+    }
+    if names.is_empty() {
+        bail!("ingen plugins i {}", dir.display());
+    }
+    names.sort();
+    files.sort();
+    Ok((names, files))
+}
+
+fn stamps(path: &Path, out: &mut Vec<(PathBuf, SystemTime)>) -> Result<()> {
+    if path.is_dir() {
+        for entry in fs::read_dir(path)? {
+            stamps(&entry?.path(), out)?;
+        }
+    } else {
+        out.push((path.to_owned(), path.metadata()?.modified()?));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stepping_skips_disabled_and_missing_pages() {
+        let found: Vec<String> = ["a", "b", "c"].map(Into::into).into();
+        let mut configs = vec![PageConfig { id: "gone".into(), ..Default::default() }];
+        assert!(merge(&mut configs, &found) && !merge(&mut configs, &found));
+        assert_eq!(step(&configs, &found, "a", 1).as_deref(), Some("b"));
+        assert_eq!(step(&configs, &found, "a", -1).as_deref(), Some("c"));
+        configs[2].enabled = false;
+        assert_eq!(step(&configs, &found, "a", 1).as_deref(), Some("c"));
+        configs[3].enabled = false;
+        assert_eq!(step(&configs, &found, "a", 1), None);
+        assert_eq!(step(&configs, &found, "b", 1).as_deref(), Some("a"));
+    }
+
+    #[test]
+    fn the_users_choice_beats_the_pages_default() {
+        let json = r#"{"btn":"play","label":"","x":0,"y":0,"w":1,"h":1,"media":"PlayPause"}"#;
+        let zone: Zone = serde_json::from_str(json).unwrap();
+        let mut page = PageConfig::default();
+        assert_eq!(binding(&page, &zone).action, Action::Media(MediaKey::PlayPause));
+        page.bindings.insert("play".into(), Binding::default());
+        assert_eq!(binding(&page, &zone).action, Action::None);
+    }
+
+    #[test]
+    fn touches_hit_the_right_zone() {
+        let zone = |btn: &str, x| Zone { btn: btn.into(), label: String::new(), x, y: 0.0, w: 50.0, h: 50.0, media: None };
+        let zones = [zone("a", 0.0), zone("b", 50.0)];
+        assert_eq!(hit(&zones, 49, 10).unwrap().btn, "a");
+        assert_eq!(hit(&zones, 50, 10).unwrap().btn, "b");
+        assert!(hit(&zones, 50, 50).is_none());
+    }
+}

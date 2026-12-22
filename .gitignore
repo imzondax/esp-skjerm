@@ -4,5 +4,9 @@
 !/README.md
 !/pc/
 !/esp-view/
+# Addresses on the owner's own network.
+/pc/plugins/50-apper/
+# Logos that are not ours to share; the page shows short names without them.
+/pc/plugins/50-sports/*.png
 __pycache__/
 !/.gitattributes

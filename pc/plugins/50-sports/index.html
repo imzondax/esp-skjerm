@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="nb">
+<meta charset="utf-8">
+<style>
+  body { margin: 0; width: 320px; height: 240px; box-sizing: border-box; padding: 8px; display: flex; flex-direction: column;
+         gap: 8px; color: #fff; font-family: "Segoe UI", sans-serif; background: linear-gradient(160deg, #11173a, #090b1a 60%, #0d1436); }
+  .card { flex: 1; min-height: 0; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 8px; border: 1px solid #2f3660;
+          border-left: 4px solid var(--color); border-radius: 12px; background: linear-gradient(#20264a, #151a33); }
+  .logo { flex: none; width: 46px; height: 46px; display: grid; place-content: center; font-size: 17px; font-weight: 700; color: var(--color); }
+  .logo img { width: 46px; height: 46px; object-fit: contain; }
+  .text { flex: 1; min-width: 0; }
+  .title, .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; line-height: 1.4; }
+  .title { font-size: 16px; font-weight: 600; line-height: 1.3; }
+  .sub { color: #979fc6; }
+  .when { flex: none; color: #c3caf0; font-variant-numeric: tabular-nums; }
+  .left { flex: none; font-size: 14px; font-weight: 600; color: #7db8ff; }
+  .live { color: #2fe06a; }
+</style>
+<script>
+// Data: services/sports.rs. The nearest event of each kind is shown.
+const KINDS = [['ManUtd', 'MU', '#ff4d5e'], ['Ufc', 'UFC', '#ff8a3d'], ['Formula1', 'F1', '#b18bff']];
+// Loaded once. Without the picture file the short name stays.
+const LOGOS = Object.fromEntries(KINDS.map(([kind, short]) => {
+  const logo = document.createElement('div'), img = new Image();
+  logo.className = 'logo';
+  logo.textContent = short;
+  img.onload = () => logo.replaceChildren(img);
+  img.src = `${kind}.png`;
+  return [kind, logo];
+}));
+const MINUTE = 6e4, DAY = 864e5;
+const midnight = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+
+function left(start, now) {
+  if (start <= now) return 'Nå';
+  const minutes = Math.ceil((start - now) / MINUTE), days = Math.round((midnight(start) - midnight(now)) / DAY);
+  if (minutes < 60) return `om ${minutes} min`;
+  if (days === 0) return `om ${Math.round(minutes / 60)} t`;
+  return days === 1 ? 'i morgen' : `om ${days} dager`;
+}
+
+function card([kind, , color], data, now) {
+  const add = (parent, className, text) => {
+    const e = parent.appendChild(document.createElement('div'));
+    e.className = className;
+    e.textContent = text;
+    return e;
+  };
+  const box = document.createElement('div');
+  box.className = 'card';
+  box.style.setProperty('--color', color);
+  box.append(LOGOS[kind]);
+  const text = add(box, 'text', '');
+  const e = data.events.find(e => e.category === kind);
+  if (!e) {
+    add(text, 'title', data.fetched ? 'Ingenting planlagt' : 'Henter …');
+    return box;
+  }
+  // "UFC 336: Van vs Kape" is too long for one line.
+  const [head, fight] = e.title.split(': ');
+  add(text, 'title', fight || head);
+  const start = new Date(e.start_time_utc), wait = left(start, now); // Date shows the time zone of the PC
+  const day = start.toLocaleDateString('nb-NO', { weekday: 'short', day: 'numeric', month: 'short' });
+  const top = add(text, 'row', ''), bottom = add(text, 'row', '');
+  add(top, 'sub', fight ? head : e.subtitle);
+  add(top, wait === 'Nå' ? 'left live' : 'left', wait);
+  add(bottom, 'sub', (e.venue || '').split(',')[0]);
+  add(bottom, 'when', `${day} ${start.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' })}`);
+  return box;
+}
+
+let last = '';
+async function draw() {
+  let data;
+  try { data = await (await fetch('/api/sports')).json(); } catch { data = { events: [] }; }
+  const now = new Date(), key = JSON.stringify(data.events) + data.fetched + Math.floor(now / MINUTE);
+  if (key !== last) document.body.replaceChildren(...KINDS.map(k => card(k, data, now)));
+  last = key;
+}
+addEventListener('DOMContentLoaded', () => { draw(); setInterval(draw, 2000); });
+</script>
+<body></body>
+</html>

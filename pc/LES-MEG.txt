@@ -13,12 +13,27 @@ Første gang:
 1. Pakk ut hele zip-filen.
 2. Koble kortet til PC-en med en USB-kabel som kan overføre data.
 3. Start esp-skjerm.exe.
-4. Trykk "Sett opp ESP32", velg COM-port og skriv inn WiFi (kan stå tomt med kabel).
+4. Trykk "Innstillinger" nede til venstre, velg COM-port og skriv inn WiFi (kan stå tomt med kabel).
 5. Trykk "Skriv firmware" og vent til det står "Ferdig!".
    Dette erstatter programmet som ligger på kortet.
 
-Ingen COM-port? Installer driveren for CH340 fra wch-ic.com og trykk "Søk på nytt".
+Ingen COM-port? Installer driveren for CH340 fra wch-ic.com og trykk "Søk".
 
-Egne sider: lag plugins\30-navn\index.html, 320 x 240 piksler.
+Knapper: velg en side med knapper, og velg handling for hver knapp til høyre i vinduet.
+Hurtigtaster skrives som ctrl+shift+m, f13 eller num7, og går til vinduet som er aktivt.
+Kjører spillet som administrator, må ESP-skjerm også gjøre det.
+
+Kryss av for "Start med Windows" nede til venstre hvis programmet skal starte av seg selv.
+Flytter du mappen, må du krysse av på nytt.
+
+Lukker du vinduet, kan du la programmet kjøre i bakgrunnen. Klikk på ikonet ved klokka (kanskje bak pilen ^)
+eller start programmet på nytt for å få vinduet tilbake. Høyreklikk på ikonet for å avslutte.
+
+Sport: 50-sports viser neste kamp for Manchester United, UFC og Formel 1. 55-formel1 viser alle
+øktene; trykk på skjermen for neste løpshelg. "Oppdater nå" står til høyre i vinduet.
+
+Egne sider: trykk "Ny side", eller hent ferdige plugins under "Innstillinger" nede til venstre.
+PLUGINS.md forklarer hvordan du lager dine egne.
+Slett en side med søppelbøtta øverst til høyre. Den havner i papirkurven.
 
 Alle på samme nettverk kan sende bilder til kortet. Bruk det bare på et nett du stoler på.

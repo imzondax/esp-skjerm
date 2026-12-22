@@ -1,5 +1,11 @@
 //! Gives the hidden Chrome the plugin files and the service data. Not reachable from the network.
 
+use std::{
+    io::{Read, Write},
+    net::TcpStream,
+    time::Duration,
+};
+
 use anyhow::Result;
 use axum::{
     Json, Router,
@@ -7,23 +13,42 @@ use axum::{
     http::{HeaderMap, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, post},
 };
 use tokio::net::TcpListener;
 use tower_http::services::ServeDir;
 
-use crate::{Hub, plugin_dir};
+use crate::{Hub, pages};
 
 pub const ADDR: &str = "127.0.0.1:8787";
 
 pub async fn serve(listener: TcpListener, hub: &'static Hub) -> Result<()> {
     let app = Router::new()
         .route("/api/{service}", get(api))
-        .nest_service("/plugins", ServeDir::new(plugin_dir()))
+        .route("/show", post(show))
+        .nest_service("/plugins", ServeDir::new(pages::dir()))
         .layer(middleware::from_fn(local_only))
         .with_state(hub);
     axum::serve(listener, app).await?;
     Ok(())
+}
+
+async fn show(State(hub): State<&'static Hub>) {
+    hub.show.send_modify(|n| *n += 1);
+}
+
+/// Asks a program that is already running to show its window. False if there is none.
+pub fn show_running() -> bool {
+    let ask = || -> std::io::Result<bool> {
+        let mut link = TcpStream::connect_timeout(&ADDR.parse().unwrap(), Duration::from_millis(300))?;
+        link.set_read_timeout(Some(Duration::from_secs(1)))?;
+        let ask = format!("POST /show HTTP/1.1\r\nHost: {ADDR}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        link.write_all(ask.as_bytes())?;
+        let mut answer = [0; 12];
+        link.read_exact(&mut answer)?;
+        Ok(&answer == b"HTTP/1.1 200")
+    };
+    ask().unwrap_or(false)
 }
 
 /// Stops other websites open in the user's browser from reading the service data.

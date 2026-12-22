@@ -2,23 +2,30 @@
 <html lang="nb">
 <meta charset="utf-8">
 <style>
-  body { margin: 0; width: 320px; height: 240px; box-sizing: border-box; padding: 24px; display: grid;
-         align-content: center; gap: 26px; background: #14181f; color: #fff; font-family: "Segoe UI", sans-serif; }
-  .row { display: flex; justify-content: space-between; font-size: 24px; margin-bottom: 8px; }
-  .bar { height: 18px; border-radius: 9px; background: #303846; overflow: hidden; }
-  .bar div { height: 100%; width: 0; background: #5cc8ff; }
+  body { margin: 0; width: 320px; height: 240px; box-sizing: border-box; padding: 20px; display: grid;
+         align-content: center; gap: 26px; background: linear-gradient(160deg, #11173a, #090b1a 60%, #0d1436); color: #fff; font-family: "Segoe UI", sans-serif; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+  span { font-size: 18px; color: #979fc6; }
+  b { font-size: 34px; line-height: 1; font-variant-numeric: tabular-nums; }
+  small { font-size: 18px; font-weight: 400; color: #979fc6; }
+  .bar { height: 12px; border-radius: 6px; background: #262b4a; overflow: hidden; }
+  .bar div { height: 100%; width: 0; border-radius: 6px; background: linear-gradient(90deg, #3b9dff, #8f55fa); }
 </style>
 <div><div class="row"><span>Prosessor</span><b id="cpu">–</b></div><div class="bar"><div id="cpubar"></div></div></div>
 <div><div class="row"><span>Minne</span><b id="ram">–</b></div><div class="bar"><div id="rambar"></div></div></div>
 <script>
 const $ = id => document.getElementById(id), gb = n => (n / 2 ** 30).toFixed(1).replace('.', ',');
+function bar(id, percent) {
+  $(id).style.width = `${percent}%`;
+  $(id).style.background = percent >= 85 ? '#ff6b5e' : percent >= 60 ? '#ffb340' : '';
+}
 async function draw() {
   try {
     const d = await (await fetch('/api/pc')).json();
-    $('cpu').textContent = `${Math.round(d.cpu)} %`;
-    $('cpubar').style.width = `${d.cpu}%`;
-    $('ram').textContent = `${gb(d.ram_used)} / ${gb(d.ram_total)} GB`;
-    $('rambar').style.width = `${100 * d.ram_used / d.ram_total}%`;
+    $('cpu').innerHTML = `${Math.round(d.cpu)} <small>%</small>`;
+    bar('cpubar', d.cpu);
+    $('ram').innerHTML = `${gb(d.ram_used)} <small>/ ${gb(d.ram_total)} GB</small>`;
+    bar('rambar', 100 * d.ram_used / d.ram_total);
   } catch { $('cpu').textContent = $('ram').textContent = 'Ingen data'; }
 }
 draw(); setInterval(draw, 1000);

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="nb">
+<meta charset="utf-8">
+<style>
+  body { margin: 0; width: 320px; height: 240px; box-sizing: border-box; padding: 12px; display: flex;
+         flex-direction: column; background: linear-gradient(160deg, #11173a, #090b1a 60%, #0d1436); color: #fff; font-family: "Segoe UI", sans-serif; }
+  #title, #artist { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .head { display: flex; align-items: center; gap: 12px; }
+  .head > div { min-width: 0; }
+  .head svg { flex: none; width: 30px; height: 30px; padding: 10px; border-radius: 12px; fill: url(#g); stroke: none;
+              background: linear-gradient(135deg, #1d3f86, #2c2a78); }
+  #art { flex: none; width: 50px; height: 50px; border-radius: 12px; object-fit: cover; }
+  [hidden] { display: none !important; }
+  #title { font-size: 21px; font-weight: 600; line-height: 1.25; }
+  #artist { font-size: 16px; color: #979fc6; min-height: 22px; }
+  .bar { height: 8px; border-radius: 4px; background: #262b4a; margin-top: 8px; overflow: hidden; }
+  #bar { height: 100%; width: 0; border-radius: 4px; background: linear-gradient(90deg, #3b9dff, #8f55fa); }
+  .time { display: flex; justify-content: space-between; font-size: 14px; color: #979fc6; margin: 2px 0 6px;
+          font-variant-numeric: tabular-nums; min-height: 19px; }
+  .deck { flex: 1; display: grid; gap: 8px; grid-template: 3fr 2fr / repeat(3, 1fr); }
+  button { border: 1px solid #2f3660; border-radius: 12px; background: linear-gradient(#20264a, #151a33); padding: 0; }
+  [data-btn=play_pause] { border: 2px solid transparent; background: linear-gradient(#17285c, #1b1f4a) padding-box,
+                          linear-gradient(135deg, #3b9dff, #8f55fa) border-box; }
+  button:active { border-color: #4aa3ff; background: linear-gradient(135deg, #1d4a9c, #4a2f9c); }
+  .deck svg { width: 28px; height: 28px; fill: #fff; stroke: #fff; vertical-align: middle; }
+  .deck button:nth-child(n+4) svg { width: 24px; height: 24px; }
+  .line { fill: none; stroke-width: 2; stroke-linecap: round; }
+</style>
+<div class="head">
+  <img id="art" alt="" hidden>
+  <svg id="note" viewBox="0 0 24 24"><linearGradient id="g" x2="1" y2="1"><stop stop-color="#45a5ff"/><stop offset="1" stop-color="#a04dff"/></linearGradient><path d="M8 5l13-3v14.500a3.500 3 0 1 1-2-2.700V7l-9 2v10.500a3.500 3 0 1 1-2-2.700z"/></svg>
+  <div><div id="title"></div><div id="artist"></div></div>
+</div>
+<div class="bar"><div id="bar"></div></div>
+<div class="time"><span id="position"></span><span id="length"></span></div>
+<div class="deck">
+  <button data-btn="previous" data-media="Previous" aria-label="Forrige"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM19 5v14L9 12z"/></svg></button>
+  <button data-btn="play_pause" data-media="PlayPause" aria-label="Spill/pause"><svg viewBox="0 0 24 24"><path id="play" d="M7 4v16l13-8z"/></svg></button>
+  <button data-btn="next" data-media="Next" aria-label="Neste"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM5 5v14l10-7z"/></svg></button>
+  <button data-btn="volume_down" data-media="VolumeDown" aria-label="Volum ned"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9z"/><path class="line" d="M16 12h5"/></svg></button>
+  <button data-btn="mute" data-media="Mute" aria-label="Demp lyd"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9z"/><path class="line" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+  <button data-btn="volume_up" data-media="VolumeUp" aria-label="Volum opp"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9z"/><path class="line" d="M16 12h5M18.5 9.5v5"/></svg></button>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const time = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+let shown = '';
+// The note stays until the picture has loaded, and if there is none.
+const showArt = on => { $('art').hidden = !on; $('note').toggleAttribute('hidden', on); };
+$('art').onload = () => showArt(true);
+$('art').onerror = () => showArt(false);
+async function draw() {
+  let m = null;
+  try { m = await (await fetch('/api/media')).json(); } catch {}
+  $('title').textContent = m ? m.title || 'Ukjent tittel' : 'Ingenting spilles';
+  $('artist').textContent = m ? m.artist : '';
+  const art = m && m.art || '';
+  if (art !== shown) $('art').src = shown = art;
+  if (!art) showArt(false);
+  // Live radio and some apps have no length.
+  $('bar').style.width = m && m.length ? `${100 * m.position / m.length}%` : 0;
+  $('position').textContent = m && m.length ? time(m.position) : '';
+  $('length').textContent = m && m.length ? time(m.length) : '';
+  $('play').setAttribute('d', m && m.playing ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4v16l13-8z');
+}
+draw(); setInterval(draw, 500);
+</script>
+</html>

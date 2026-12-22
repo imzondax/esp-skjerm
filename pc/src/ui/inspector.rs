@@ -1,0 +1,156 @@
+//! Right: settings for the page that is shown.
+
+use std::sync::atomic::Ordering;
+
+use chrono::{DateTime, Local};
+use eframe::egui::{self, RichText};
+
+use super::{
+    App,
+    theme::{self, Icon, bold},
+};
+use crate::{
+    actions::{Action, Binding, MediaKey},
+    keys, pages,
+};
+
+const MEDIA: [(MediaKey, &str); 6] = [
+    (MediaKey::PlayPause, "Spill/pause"),
+    (MediaKey::Next, "Neste spor"),
+    (MediaKey::Previous, "Forrige spor"),
+    (MediaKey::VolumeUp, "Volum opp"),
+    (MediaKey::VolumeDown, "Volum ned"),
+    (MediaKey::Mute, "Demp lyd"),
+];
+
+fn name(action: &Action) -> &'static str {
+    match action {
+        Action::None => "Ingen",
+        Action::Keys(_) => "Hurtigtast",
+        Action::Media(key) => MEDIA.iter().find(|(k, _)| k == key).map_or("?", |(_, name)| name),
+    }
+}
+
+impl App {
+    pub fn inspector(&mut self, ui: &mut egui::Ui) {
+        let art = self.art;
+        let Some(page) = self.config.pages.iter_mut().find(|p| p.id == self.status.active) else { return };
+        ui.horizontal(|ui| {
+            ui.add(art.icon(Icon::Shown, 26.0));
+            ui.add_space(6.0);
+            ui.label(bold(&page.id, 18.0));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let last = self.status.found.len() < 2; // something must be left to show
+                let button = egui::Button::image(art.icon(Icon::Trash, 18.0).alt_text("Slett siden"));
+                if ui.add_enabled(!last, button).on_hover_text("Slett siden").clicked() {
+                    self.ask_delete = Some(page.id.clone());
+                }
+            });
+        });
+        ui.horizontal(|ui| {
+            ui.label("Vises i");
+            let menu = egui::ComboBox::from_id_salt("seconds").width(84.0).selected_text(format!("{} s", page.seconds));
+            menu.icon(theme::chevron).show_ui(ui, |ui| {
+                for seconds in [5, 10, 15, 20, 30, 60, 120, 300] {
+                    ui.selectable_value(&mut page.seconds, seconds, format!("{seconds} s"));
+                }
+            });
+        });
+        if page.id.contains("sport") || page.id.contains("formel") {
+            let data = self.hub.data.lock().unwrap().get("sports").cloned().unwrap_or_default();
+            ui.horizontal(|ui| {
+                ui.label("Hentes hvert");
+                let minutes = &mut self.config.sports_minutes;
+                let menu = egui::ComboBox::from_id_salt("sports").width(84.0).selected_text(format!("{minutes} min"));
+                menu.icon(theme::chevron).show_ui(ui, |ui| {
+                    for choice in [30, 45, 60] {
+                        ui.selectable_value(minutes, choice, format!("{choice} min"));
+                    }
+                });
+            });
+            let busy = data["presses"] != self.hub.refresh_sports.load(Ordering::Relaxed);
+            if ui.add_enabled(!busy, art.button(Icon::Refresh, "Oppdater nå")).clicked() {
+                self.hub.refresh_sports.fetch_add(1, Ordering::Relaxed);
+            }
+            let fetched = data["fetched"].as_str().and_then(|t| t.parse::<DateTime<Local>>().ok());
+            let failed: Vec<_> = data["failed"].as_array().into_iter().flatten().filter_map(|f| f.as_str()).collect();
+            let text = match fetched {
+                _ if busy => "Henter …".into(),
+                Some(t) => format!("Sist hentet {}", t.format("%d.%m kl. %H:%M")),
+                None => "Ikke hentet ennå".into(),
+            };
+            ui.label(RichText::new(text).color(theme::MUTED).small());
+            if !busy && !failed.is_empty() {
+                let text = format!("Ingen svar fra {}. Viser det som er lagret.", failed.join(", "));
+                ui.label(RichText::new(text).color(theme::BAD).small());
+            }
+        }
+        ui.separator();
+        let heading = |ui: &mut egui::Ui, icon, text| {
+            ui.horizontal(|ui| {
+                ui.add(art.icon(icon, 22.0));
+                ui.add_space(4.0);
+                ui.label(bold(text, 15.0));
+            });
+        };
+        heading(ui, Icon::Wrench, "Knapper");
+        if self.status.zones.is_empty() {
+            ui.label(RichText::new("Denne siden har ingen knapper.").color(theme::MUTED));
+        }
+        let room = ui.available_height() - 210.0;
+        egui::ScrollArea::vertical().id_salt("buttons").max_height(room.max(80.0)).show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 2.0;
+            for zone in &self.status.zones {
+                let mut b = pages::binding(page, zone);
+                let before = b.clone();
+                let header = egui::CollapsingHeader::new(format!("{} – {}", zone.label, name(&b.action)));
+                let arrow = move |ui: &mut egui::Ui, open: f32, response: &egui::Response| {
+                    let turn = egui::emath::Rot2::from_angle(open * std::f32::consts::FRAC_PI_2);
+                    let points = [(-2.0, -4.0), (2.0, 0.0), (-2.0, 4.0)];
+                    let at = |(x, y)| response.rect.center() + turn * egui::vec2(x, y);
+                    ui.painter().line(points.map(at).to_vec(), egui::Stroke::new(1.8, theme::TEXT));
+                };
+                header.id_salt(&zone.btn).icon(arrow).show(ui, |ui| binding(ui, &mut b));
+                if b != before {
+                    page.bindings.insert(zone.btn.clone(), b);
+                }
+            }
+        });
+        ui.separator();
+        heading(ui, Icon::Log, "Hendelser");
+        egui::Frame::new().fill(ui.visuals().extreme_bg_color).stroke(egui::Stroke::new(1.0, theme::BORDER)).corner_radius(12).inner_margin(10).show(ui, |ui| {
+            egui::ScrollArea::vertical().id_salt("log").auto_shrink([false, false]).show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 5.0;
+                for line in &self.status.log {
+                    ui.label(RichText::new(line).size(11.5));
+                }
+            });
+        });
+    }
+}
+
+fn binding(ui: &mut egui::Ui, b: &mut Binding) {
+    egui::ComboBox::from_id_salt("action").icon(theme::chevron).width(190.0).selected_text(name(&b.action)).show_ui(ui, |ui| {
+        ui.selectable_value(&mut b.action, Action::None, "Ingen");
+        for (key, name) in MEDIA {
+            ui.selectable_value(&mut b.action, Action::Media(key), name);
+        }
+        if ui.selectable_label(matches!(b.action, Action::Keys(_)), "Hurtigtast").clicked() {
+            b.action = Action::Keys(String::new());
+        }
+    });
+    if let Action::Keys(keys) = &mut b.action {
+        ui.add(egui::TextEdit::singleline(keys).hint_text("ctrl+shift+m"));
+        if let Err(e) = keys::parse(keys) {
+            ui.label(RichText::new(e).color(theme::BAD).small());
+        }
+    }
+    ui.horizontal(|ui| {
+        ui.label("Pause mellom trykk");
+        ui.add(egui::DragValue::new(&mut b.cooldown_ms).range(0..=10_000).suffix(" ms"));
+    });
+    ui.horizontal(|ui| {
+        ui.label("Må holdes i");
+        ui.add(egui::DragValue::new(&mut b.hold_ms).range(0..=5_000).suffix(" ms"));
+    });
+}
