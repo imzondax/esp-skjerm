@@ -4,8 +4,9 @@
 !/README.md
 !/pc/
 !/esp-view/
-# Addresses on the owner's own network.
+# Addresses and a key on the owner's own network.
 /pc/plugins/50-apper/
+/pc/plugins/60-plex/
 # Logos that are not ours to share; the page shows short names without them.
 /pc/plugins/50-sports/*.png
 __pycache__/

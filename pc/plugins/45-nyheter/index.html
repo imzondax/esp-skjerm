@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="nb">
+<meta charset="utf-8">
+<style>
+  body { margin: 0; width: 320px; height: 240px; box-sizing: border-box; padding: 4px 8px 6px; display: grid; grid-template: 28px repeat(3, minmax(0, 1fr)) / minmax(0, 1fr);
+         gap: 4px; color: #fff; font-family: "Segoe UI", sans-serif; background: linear-gradient(160deg, #11173a, #090b1a 60%, #0d1436); }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 0 2px; font-size: 13px; font-weight: 600; color: #aab2d8; }
+  /* Takes taps to the edge of the screen and a little into the first article, or a near miss would open that. */
+  header { position: relative; z-index: 1; }
+  header::after { content: ''; position: absolute; inset: -4px -8px -14px; }
+  header:active .more { background: #4aa3ff; }
+  .more { padding: 2px 10px 3px; border-radius: 9px; background: #2b3f8f; color: #fff; }
+  .item { display: flex; align-items: center; gap: 8px; padding: 0 8px 0 0; overflow: hidden; border: 1px solid #2f3660; border-radius: 10px;
+          background: linear-gradient(#20264a, #151a33); }
+  .item img { flex: none; align-self: stretch; width: 82px; height: 100%; object-fit: cover; }
+  .text { flex: 1; min-width: 0; padding: 0 0 0 8px; }
+  img + .text { padding-left: 0; }
+  .open { border-color: #4aa3ff; background: linear-gradient(135deg, #1d4a9c, #4a2f9c); }
+  .title { font-size: 14px; line-height: 16px; font-weight: 600; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+  .meta { font-size: 11.5px; line-height: 13px; color: #979fc6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .empty { grid-row: 2 / -1; place-self: center; font-size: 16px; color: #979fc6; }
+</style>
+<body>
+<script>
+// Data: services/news.rs. The newest first, three at a time; a tap on one opens it on the PC, a tap at the top shows the next three.
+const en = window.espLang === 'en', locale = en ? 'en-GB' : 'nb-NO', EACH = 3, GROUPS = 5;
+let items = [], at = 0, turn = 0;
+
+function read(rss) {
+  const xml = new DOMParser().parseFromString(rss, 'text/xml'), text = (item, tag) => item.querySelector(tag)?.textContent.trim() || '';
+  return [...xml.querySelectorAll('item')].map(item => ({
+    title: text(item, 'title'),
+    link: text(item, 'link'),
+    kind: text(item, 'category'),
+    time: new Date(text(item, 'pubDate')),
+    // The pictures are 1000 wide, and the paper makes smaller ones.
+    image: item.querySelector('enclosure')?.getAttribute('url').replace(/\bw=\d+/, 'w=200'),
+  })).filter(i => i.title && i.link && +i.time).sort((a, b) => b.time - a.time).slice(0, EACH * GROUPS).map(i => {
+    // Fetched now, so a tap does not have to wait for them. One that fails is taken away.
+    const picture = i.image && new Image();
+    if (picture) {
+      picture.onerror = () => { picture.remove(); i.picture = null; };
+      picture.src = i.image;
+    }
+    return Object.assign(i, { picture });
+  });
+}
+function add(parent, className, text = '', tag = 'div') {
+  const e = parent.appendChild(document.createElement(tag));
+  e.className = className;
+  e.textContent = text;
+  return e;
+}
+function when(time) {
+  const today = time.toDateString() === new Date().toDateString();
+  return time.toLocaleString(locale, { ...(!today && { weekday: 'short' }), hour: '2-digit', minute: '2-digit' });
+}
+async function show(message) {
+  const page = new DocumentFragment(), head = add(page, '', '', 'header'), mine = ++turn;
+  add(head, '', 'Fædrelandsvennen', 'span');
+  if (items.length) {
+    add(head, 'more', `${en ? 'More' : 'Flere'} ${at + 1}/${Math.ceil(items.length / EACH)} ›`, 'span');
+    head.onclick = () => {
+      at = (at + 1) % Math.ceil(items.length / EACH);
+      show();
+    };
+  }
+  else add(page, 'empty', message);
+  for (const i of items.slice(at * EACH, (at + 1) * EACH)) {
+    const row = add(page, 'item');
+    row.onclick = () => {
+      window.espOpen?.(new URL(i.link).href);
+      row.classList.add('open');
+      setTimeout(() => row.classList.remove('open'), 1000);
+    };
+    if (i.picture) row.append(i.picture);
+    const text = add(row, 'text');
+    add(text, 'title', i.title);
+    add(text, 'meta', [when(i.time), i.kind].filter(Boolean).join(' · '));
+  }
+  // Swap when the pictures are here, but do not wait long.
+  const pictures = [...page.querySelectorAll('img')];
+  await Promise.race([Promise.allSettled(pictures.map(img => img.decode())), new Promise(done => setTimeout(done, 1500))]);
+  if (mine === turn) document.body.replaceChildren(page);
+}
+let last;
+async function draw() {
+  let rss;
+  try { rss = (await (await fetch('/api/news')).json()).rss; } catch {}
+  if (rss && rss !== last) {
+    [items, last] = [read(rss), rss];
+    at = 0;
+    show(en ? 'No news' : 'Ingen nyheter');
+  } else if (!last) show(rss === null ? (en ? 'No answer from fvn.no' : 'Får ikke svar fra fvn.no') : en ? 'Loading …' : 'Henter …');
+  setTimeout(draw, last ? 60000 : 2000);
+}
+draw();
+</script>
+</body>
+</html>

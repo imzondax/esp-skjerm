@@ -7,9 +7,8 @@ use anyhow::{Context, Result, bail, ensure};
 use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, TimeDelta, Utc, Weekday};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
-use super::Service;
+use super::{Service, request};
 use crate::{Hub, config, lang::{english, tr, trf}};
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -212,9 +211,7 @@ fn translated(text: &str) -> String {
 
 /// None = there is no such page.
 fn download(url: &str) -> Result<Option<String>> {
-    let tls = TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build();
-    let request = ureq::get(url).config().tls_config(tls).timeout_global(Some(Duration::from_secs(15))).build();
-    match request.call() {
+    match request(url).call() {
         Err(ureq::Error::StatusCode(404)) => Ok(None),
         answer => Ok(Some(answer?.body_mut().read_to_string()?)),
     }

@@ -69,6 +69,7 @@ Save this as `plugins/60-coffee/index.html`. The page counts cups, shows the CPU
 - Show that an on/off button is on with CSS: `[aria-pressed=true] { background: #2b86ff; }`. It counts taps and does not know
   what is really on in the game.
 - Ordinary `click` and `pointerdown` also work, for buttons that only the page uses.
+- `espOpen('https://example.com')` opens a web page in the browser on the PC. It only works right after a tap, once for each tap.
 - A long sideways drag (80 pixels) changes page. Avoid wide sliders.
 - Make buttons at least 44 × 44 pixels, so they are easy to hit. A tap up to 12 pixels beside a button counts too.
 
@@ -84,9 +85,11 @@ Read it with `fetch('/api/name')`. The answer is JSON.
 
 | Address | Content | Updated |
 | --- | --- | --- |
-| `/api/pc` | `cpu` (percent), `ram_used` and `ram_total` (bytes) | every second |
+| `/api/pc` | `cpu` and `gpu` (percent), `cpu_temp` and `gpu_temp` (°C), `ram_used` and `ram_total` (bytes). `gpu` and the temperatures are `null` when they cannot be read. `cpu_temp` needs [HWiNFO](https://www.hwinfo.com/) running with **Shared Memory Support** on. | every second |
 | `/api/media` | `title`, `artist`, `art` (a picture for `img.src`, or `null`), `playing`, `position` and `length` (seconds). The whole answer is `null` when nothing is playing. | twice a second |
 | `/api/clock` | The holiday to count down to: `name`, `greeting`, `theme` and `start` (milliseconds, for `new Date()`). `null` when the user wants no countdown. | twice a second |
+| `/api/weather` | The forecast from MET Norway for the city chosen in the program: `place`, `now` and `hours` (`time` in milliseconds, `temp` in °C, `wind` in m/s, `rain` in mm, `symbol`) and `days` (`date`, `max`, `min`, `symbol`). Only `place` and `error` without a forecast. The symbols are the names of the pictures in `25-vaer/icons`. | when MET has a new one, about every half hour |
+| `/api/news` | `rss`: the news feed from Fædrelandsvennen as text, for `DOMParser`. `null` when it could not be read. | every 10 minutes |
 | `/api/sports` | `events`: a list with `category` (`ManUtd`, `Ufc`, `Formula1`), `title`, `subtitle`, `start_time_utc` and `venue` (may be `null`) | every 45 minutes, can be changed |
 
 - Right after the program starts, the answer can be 404. Use `try`/`catch`, as in the example.
@@ -99,7 +102,7 @@ Read it with `fetch('/api/name')`. The answer is JSON.
 - The page loads again every time it is shown. Use `localStorage` for anything it must remember.
 - All plugins share `localStorage`, so use names of your own. It can be lost if Windows cleans up temporary files.
 - Put pictures and other files in the same folder and use ordinary addresses: `<img src="logo.png">`.
-- Only what changes is sent to the display. Small changes are fast. Full-screen animations get about 10 pictures a second in
+- Only what changes is sent to the display. Small changes are fast. Full-screen animations get about 9 pictures a second in
   lower quality, and the picture turns sharp when it stands still.
 - Text below 13 pixels is hard to read on the display.
 

@@ -4,12 +4,17 @@
 mod apps;
 mod clock;
 mod media;
+mod news;
 mod pc;
+mod plex;
+mod sensors;
 mod sports;
+pub mod weather;
 
 use std::{thread, time::Duration};
 
 use serde_json::Value;
+use ureq::{RequestBuilder, tls::{RootCerts, TlsConfig, TlsProvider}, typestate::WithoutBody};
 
 use crate::Hub;
 
@@ -20,7 +25,13 @@ pub trait Service: Send {
 }
 
 fn all(hub: &'static Hub) -> Vec<Box<dyn Service>> {
-    vec![Box::new(apps::Apps), Box::new(clock::Clock(hub)), Box::new(media::Media), Box::new(sports::Sports::new(hub)), Box::new(pc::Pc(sysinfo::System::new().expect("systeminfo")))]
+    vec![Box::new(apps::Apps), Box::new(clock::Clock(hub)), Box::new(media::Media), Box::new(news::News::new(hub)), Box::new(plex::Plex::default()), Box::new(sports::Sports::new(hub)), Box::new(weather::Weather::new(hub)), Box::new(pc::Pc(sysinfo::System::new().expect("systeminfo"), sensors::Gpu::new()))]
+}
+
+/// For https, with the certificates of Windows.
+fn request(url: &str) -> RequestBuilder<WithoutBody> {
+    let tls = TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build();
+    ureq::get(url).config().tls_config(tls).timeout_global(Some(Duration::from_secs(15))).build()
 }
 
 pub fn start(hub: &'static Hub) {

@@ -124,13 +124,13 @@
 </section>
 
 <section>
-  <h2>Six pages to start with</h2>
+  <h2>Some of the pages</h2>
   <div class="screens">
     <figure><img src="docs/screen-media.png" width="320" height="240" loading="lazy" alt="Song title, cover, progress and playback buttons"><figcaption><b>Media</b>What is playing, with cover and controls. Works with Spotify, browsers and more.</figcaption></figure>
     <figure><img src="docs/screen-simrig.png" width="320" height="240" loading="lazy" alt="Nine sim racing buttons, two of them lit"><figcaption><b>Sim rig</b>Nine buttons for racing games. Pit limiter, wipers and lights stay lit until the next tap.</figcaption></figure>
     <figure><img src="docs/screen-sports.png" width="320" height="240" loading="lazy" alt="The next football match, UFC event and Formula 1 session"><figcaption><b>Sports</b>The next Manchester United match, UFC event and Formula 1 session, in your time zone.</figcaption></figure>
     <figure><img src="docs/screen-formula1.png" width="320" height="240" loading="lazy" alt="All sessions of a Formula 1 weekend with times"><figcaption><b>Formula 1</b>Every session of the weekend, from practice to the race. Tap for the next one.</figcaption></figure>
-    <figure><img src="docs/screen-pc.png" width="320" height="240" loading="lazy" alt="Processor and memory use as two bars"><figcaption><b>PC</b>Processor and memory use, updated every second.</figcaption></figure>
+    <figure><img src="docs/screen-pc.png" width="320" height="240" loading="lazy" alt="Three cards: processor and graphics card with load and temperature, and memory"><figcaption><b>PC</b>Processor, graphics card and memory, updated every second.</figcaption></figure>
     <figure><img src="docs/screen-clock.png" width="320" height="240" loading="lazy" alt="Clock and date with a countdown to Christmas Eve, snow and Christmas trees"><figcaption><b>Clock</b>Counts down to the Norwegian holiday you choose, with a theme to match.</figcaption></figure>
   </div>
 </section>
@@ -219,7 +219,8 @@ function events() {
 }
 const sports = { events: events(), fetched: new Date().toISOString() };
 const API = {
-  pc: () => ({ cpu: 24 + 14 * Math.sin(Date.now() / 2300) + 5 * Math.sin(Date.now() / 700), ram_used: 14.2 * 2 ** 30, ram_total: 32 * 2 ** 30 }),
+  pc: () => ({ cpu: 24 + 14 * Math.sin(Date.now() / 2300) + 5 * Math.sin(Date.now() / 700), cpu_temp: 58 + 4 * Math.sin(Date.now() / 5300),
+               gpu: 46 + 20 * Math.sin(Date.now() / 3100), gpu_temp: 61 + 3 * Math.sin(Date.now() / 6100), ram_used: 14.2 * 2 ** 30, ram_total: 32 * 2 ** 30 }),
   media: () => ({ ...TRACKS[music.track], artist: 'Example Artist', playing: music.playing, position: position() }),
   sports: () => sports,
   clock: () => {

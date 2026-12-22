@@ -75,6 +75,8 @@ pub fn dir() -> PathBuf {
 pub fn title(id: &str) -> &str {
     match id {
         "10-klokke" if english() => "10-clock",
+        "25-vaer" => tr("25-vær", "25-weather"),
+        "45-nyheter" if english() => "45-news",
         "50-apper" if english() => "50-apps",
         "55-formel1" if english() => "55-formula",
         _ => id,

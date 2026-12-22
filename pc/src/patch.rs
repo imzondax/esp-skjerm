@@ -38,7 +38,10 @@ const BLOCK: u32 = 16;
 const JOIN: u32 = 4;
 
 /// How long a part of the screen must stand still before it is sent in full quality.
-const STILL: Duration = Duration::from_millis(250);
+const STILL: Duration = Duration::from_millis(150);
+
+/// Big changes closer together than this are motion. Longer than a sharp full picture takes on the cable (200 ms).
+const MOTION: Duration = Duration::from_millis(400);
 
 /// Row and column of every block that differs. All of them when nothing is known.
 fn changed(shown: Option<&Frame>, new: &Frame) -> Vec<(u32, u32)> {
@@ -133,7 +136,7 @@ impl Painter {
         let mut rough = None;
         if blocks.len() as u32 * BLOCK * BLOCK * 4 > image.width() * image.height() {
             // Big changes right after each other are motion: many pictures matter more than sharp ones.
-            rough = self.moved.replace(now).filter(|last| now - *last < STILL).map(|_| now);
+            rough = self.moved.replace(now).filter(|last| now - *last < MOTION).map(|_| now);
         }
         for area in areas(blocks) {
             let patch = self.cut(&image, area, 0, rough)?;
@@ -169,10 +172,10 @@ impl Painter {
     }
 }
 
-/// A JPEG without TABLES. Low quality is about half the size; it also halves the colours, which blurs thin coloured text.
+/// A JPEG without TABLES. Low quality is about two thirds of the size; it also halves the colours, which blurs thin coloured text.
 fn encode(part: &RgbImage, rough: bool) -> Result<Vec<u8>> {
     let mut jpeg = Vec::new();
-    let mut encoder = Encoder::new(&mut jpeg, if rough { 60 } else { 88 });
+    let mut encoder = Encoder::new(&mut jpeg, if rough { 75 } else { 88 });
     encoder.set_sampling_factor(if rough { SamplingFactor::F_2_2 } else { SamplingFactor::F_1_1 });
     encoder.encode(part, part.width() as u16, part.height() as u16, ColorType::Rgb)?;
     let (start, huffman) = TABLES.split_at(2);
@@ -226,7 +229,7 @@ mod tests {
         painter.next(shot(&page(1), 0, 0), true, at(1000)).unwrap().unwrap();
         assert!(!painter.unfinished());
         painter.next(shot(&page(2), 0, 0), true, at(1100)).unwrap().unwrap();
-        assert!(painter.unfinished() && painter.next(None, true, at(1200)).unwrap().is_none());
+        assert!(painter.unfinished() && painter.next(None, true, at(1240)).unwrap().is_none());
         // A small change elsewhere does not hold the rest back.
         let mut dot = (*page(2)).clone();
         dot.put_pixel(0, 0, image::Rgb([255; 3]));

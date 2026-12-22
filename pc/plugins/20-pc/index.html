@@ -2,32 +2,47 @@
 <html lang="nb">
 <meta charset="utf-8">
 <style>
-  body { margin: 0; width: 320px; height: 240px; box-sizing: border-box; padding: 20px; display: grid;
-         align-content: center; gap: 26px; background: linear-gradient(160deg, #11173a, #090b1a 60%, #0d1436); color: #fff; font-family: "Segoe UI", sans-serif; }
-  .row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
-  span { font-size: 18px; color: #979fc6; }
-  b { font-size: 34px; line-height: 1; font-variant-numeric: tabular-nums; }
-  small { font-size: 18px; font-weight: 400; color: #979fc6; }
-  .bar { height: 12px; border-radius: 6px; background: #262b4a; overflow: hidden; }
-  .bar div { height: 100%; width: 0; border-radius: 6px; background: linear-gradient(90deg, #3b9dff, #8f55fa); }
+  body { margin: 0; width: 320px; height: 240px; box-sizing: border-box; padding: 10px; display: grid; gap: 10px;
+         grid-template: 1fr 78px / 1fr 1fr; background: linear-gradient(160deg, #11173a, #090b1a 60%, #0d1436); color: #fff; font-family: "Segoe UI", sans-serif; }
+  .card { box-sizing: border-box; min-width: 0; padding: 9px 12px 12px; display: flex; flex-direction: column; justify-content: space-between;
+          border: 1px solid #2f3660; border-radius: 14px; background: linear-gradient(#20264a, #151a33); }
+  .wide { grid-column: span 2; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; }
+  .name { font-size: 17px; font-weight: 600; color: #aab2d8; }
+  .temp { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  b { font-size: 48px; line-height: 1; font-variant-numeric: tabular-nums; }
+  .wide b { font-size: 34px; }
+  small { font-size: .55em; font-weight: 600; color: #aab2d8; }
+  #gb { font-size: 17px; color: #aab2d8; }
+  .bar { height: 10px; border-radius: 5px; background: #0d1128; overflow: hidden; }
+  .bar div { height: 100%; width: 0; border-radius: 5px; background: linear-gradient(90deg, #3b9dff, #8f55fa); }
 </style>
-<div><div class="row"><span data-en="Processor">Prosessor</span><b id="cpu">–</b></div><div class="bar"><div id="cpubar"></div></div></div>
-<div><div class="row"><span data-en="Memory">Minne</span><b id="ram">–</b></div><div class="bar"><div id="rambar"></div></div></div>
+<div class="card"><div class="row"><span class="name">CPU</span><span class="temp" id="cputemp"></span></div><b id="cpu">–</b><div class="bar"><div id="cpubar"></div></div></div>
+<div class="card"><div class="row"><span class="name">GPU</span><span class="temp" id="gputemp"></span></div><b id="gpu">–</b><div class="bar"><div id="gpubar"></div></div></div>
+<div class="card wide"><div class="row"><span class="name" data-en="Memory">Minne</span><span id="gb"></span><b id="ram">–</b></div><div class="bar"><div id="rambar"></div></div></div>
 <script>
 const en = window.espLang === 'en', $ = id => document.getElementById(id);
 const gb = n => (n / 2 ** 30).toFixed(1).replace('.', en ? '.' : ',');
-function bar(id, percent) {
-  $(id).style.width = `${percent}%`;
-  $(id).style.background = percent >= 85 ? '#ff6b5e' : percent >= 60 ? '#ffb340' : '';
+const color = (value, warm, hot) => value >= hot ? '#ff6b5e' : value >= warm ? '#ffb340' : '';
+// null = this PC does not tell.
+function load(id, percent) {
+  $(id).innerHTML = percent == null ? '–' : `${Math.round(percent)}<small> %</small>`;
+  $(`${id}bar`).style.width = `${percent ?? 0}%`;
+  $(`${id}bar`).style.background = color(percent, 60, 85);
+}
+function temp(id, degrees) {
+  $(id).textContent = degrees == null ? '– °C' : `${Math.round(degrees)} °C`;
+  $(id).style.color = degrees == null ? '#979fc6' : color(degrees, 80, 90);
 }
 async function draw() {
-  try {
-    const d = await (await fetch('/api/pc')).json();
-    $('cpu').innerHTML = `${Math.round(d.cpu)} <small>%</small>`;
-    bar('cpubar', d.cpu);
-    $('ram').innerHTML = `${gb(d.ram_used)} <small>/ ${gb(d.ram_total)} GB</small>`;
-    bar('rambar', 100 * d.ram_used / d.ram_total);
-  } catch { $('cpu').textContent = $('ram').textContent = en ? 'No data' : 'Ingen data'; }
+  let d = {};
+  try { d = await (await fetch('/api/pc')).json(); } catch {}
+  load('cpu', d.cpu);
+  temp('cputemp', d.cpu_temp);
+  load('gpu', d.gpu);
+  temp('gputemp', d.gpu_temp);
+  load('ram', d.ram_total && 100 * d.ram_used / d.ram_total);
+  $('gb').textContent = d.ram_total ? `${gb(d.ram_used)} / ${gb(d.ram_total)} GB` : '';
 }
 draw(); setInterval(draw, 1000);
 </script>

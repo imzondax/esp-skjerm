@@ -18,6 +18,11 @@ use tokio::{
 };
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async, tungstenite::Message};
 
+use windows::{
+    Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL},
+    core::{HSTRING, w},
+};
+
 use crate::{
     HEIGHT, Hub, Input, Phase, WIDTH,
     actions::{Action, Binding, Guard},
@@ -139,6 +144,8 @@ pub async fn run(hub: &Hub, input: &mut UnboundedReceiver<Input>, keyboard: &Key
 
     let mut touch = Touch::default();
     let mut guard = Guard::default();
+    // One web page for each tap, so a plugin cannot open anything by itself.
+    let mut tapped: Option<Instant> = None;
     let restart_wait = || hub.status.send_modify(|s| s.shown_at = Some(Instant::now()));
     restart_wait();
     let mut tick = tokio::time::interval(Duration::from_secs(1));
@@ -155,6 +162,12 @@ pub async fn run(hub: &Hub, input: &mut UnboundedReceiver<Input>, keyboard: &Key
                     match &mut turning {
                         Some(t) => t.image = Some(image),
                         None => _ = hub.frame.send_replace(Some(Shot { image, turn: turn.0, dir: turn.1 })),
+                    }
+                } else if msg["method"] == "Runtime.bindingCalled" && p["name"] == "espOpen" {
+                    let url = p["payload"].as_str().unwrap_or_default();
+                    if tapped.take().is_some_and(|t| t.elapsed() < Duration::from_secs(1)) && web_address(url) {
+                        hub.log(trf!("Åpner {url}", "Opening {url}"));
+                        open(url);
                     }
                 } else if msg["method"] == "Runtime.bindingCalled" {
                     // A late report from the previous page is ignored.
@@ -225,7 +238,10 @@ pub async fn run(hub: &Hub, input: &mut UnboundedReceiver<Input>, keyboard: &Key
                                 page.mouse(phase, x, y).await?;
                                 page.fired(&zone, fire(hub, &mut guard, keyboard, &zone, down)).await?;
                             }
-                            Meaning::Nothing => page.mouse(phase, px, py).await?,
+                            Meaning::Nothing => {
+                                tapped = (phase == Phase::Up).then(Instant::now);
+                                page.mouse(phase, px, py).await?;
+                            }
                         }
                     }
                 }
@@ -254,6 +270,7 @@ pub async fn run(hub: &Hub, input: &mut UnboundedReceiver<Input>, keyboard: &Key
         }
         if let Some((id, dir)) = go {
             touch.cancel();
+            tapped = None;
             restart_wait();
             tick.reset(); // so the change comes on time and not up to a second late
             turning = Some(page.show(hub, &id, dir).await?);
@@ -285,6 +302,19 @@ fn fire(hub: &Hub, guard: &mut Guard, keyboard: &Keyboard, zone: &Zone, down: In
     };
     hub.log(format!("{page} / {}: {result}", zone.btn));
     counted
+}
+
+/// Windows starts programs and files from the same call, so nothing but plain web addresses gets there.
+fn web_address(url: &str) -> bool {
+    (url.starts_with("https://") || url.starts_with("http://")) && url.bytes().all(|b| b.is_ascii_graphic() && b != b'"')
+}
+
+/// In the user's own browser. On a thread, because it can take a while to start.
+fn open(url: &str) {
+    let url = HSTRING::from(url);
+    std::thread::spawn(move || {
+        unsafe { ShellExecuteW(None, w!("open"), &url, None, None, SW_SHOWNORMAL) };
+    });
 }
 
 fn find_browser() -> Result<PathBuf> {
@@ -349,7 +379,9 @@ async fn launch() -> Result<(Child, Page)> {
 
     page.call("Page.enable", json!({})).await?;
     page.call("Runtime.enable", json!({})).await?;
-    page.call("Runtime.addBinding", json!({"name": "espZones"})).await?;
+    for name in ["espZones", "espOpen"] {
+        page.call("Runtime.addBinding", json!({"name": name})).await?;
+    }
     page.call("Page.addScriptToEvaluateOnNewDocument", json!({"source": include_str!("zones.js")})).await?;
     page.call("Network.enable", json!({})).await?;
     page.call("Network.setCacheDisabled", json!({"cacheDisabled": true})).await?;
@@ -359,4 +391,17 @@ async fn launch() -> Result<(Child, Page)> {
     let cast = json!({"format": "png", "maxWidth": WIDTH, "maxHeight": HEIGHT});
     page.call("Page.startScreencast", cast).await?;
     Ok((child, page))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_plain_web_addresses_are_opened() {
+        assert!(web_address("https://www.fvn.no/nyheter/i/8PBLMW/s%C3%B8k?a=1&b=2"));
+        for bad in ["", "calc.exe", "file:///C:/Windows/notepad.exe", "ms-settings:", "https://a.no/\" --flag", "https://a.no/ b", "https://a.no/\n", " https://a.no"] {
+            assert!(!web_address(bad), "{bad}");
+        }
+    }
 }

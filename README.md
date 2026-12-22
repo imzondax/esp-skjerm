@@ -13,7 +13,7 @@ The USB cable is used when it is plugged in, otherwise WiFi.
 | ![Formula 1 page](docs/screen-formula1.png) | ![PC page](docs/screen-pc.png) | ![Clock page](docs/screen-clock.png) |
 
 ## What it does
-- Shows media, sim racing buttons, upcoming sports, Formula 1 sessions, PC load and a clock.
+- Shows media, sim racing buttons, upcoming sports, Formula 1 sessions, PC load and temperature, weather, news and a clock.
 - Buttons on the screen send media keys or shortcuts that you choose.
 - Changes page by itself. You can also swipe, pause or lock a page.
 - Shows a live preview in the Windows program, and can keep running in the background.

@@ -11,9 +11,11 @@ use crate::{Input, autostart, pages, lang::{tr, trf}};
 pub fn icon(id: &str) -> Icon {
     let icons = [
         ("klokke", Icon::Clock),
+        ("vaer", Icon::Sun),
         ("pc", Icon::Monitor),
         ("media", Icon::Music),
         ("simrig", Icon::Gamepad),
+        ("nyheter", Icon::Log),
         ("apper", Icon::Signal),
         ("sport", Icon::Trophy),
         ("formel", Icon::Flag),

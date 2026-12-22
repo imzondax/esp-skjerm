@@ -10,6 +10,7 @@ use crate::{
     actions::Binding,
     holidays,
     lang::{Language, trf},
+    services::weather::City,
 };
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
@@ -27,11 +28,13 @@ pub struct Config {
     pub language: Language,
     /// What the clock page counts down to: the id of a holiday, or one of the two words in `holidays`.
     pub countdown: String,
+    /// For the weather page.
+    pub city: City,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Self { pages: Vec::new(), playing: true, port: None, host: "esp-skjerm.local".into(), brightness: 50, sports_minutes: 45, language: Language::default(), countdown: holidays::NEXT.into() }
+        Self { pages: Vec::new(), playing: true, port: None, host: "esp-skjerm.local".into(), brightness: 50, sports_minutes: 45, language: Language::default(), countdown: holidays::NEXT.into(), city: City::default() }
     }
 }
 

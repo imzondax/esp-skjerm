@@ -32,6 +32,11 @@ eller start programmet på nytt for å få vinduet tilbake. Høyreklikk på ikon
 Klokke: velg side 10-klokke, og velg nedtelling i listen til høyre. Siden får tema etter dagen, for eksempel
 jul, påske eller 17. mai.
 
+Vær: velg side 25-vær, og søk etter byen din til høyre.
+
+Nyheter: 45-nyheter viser siste nytt fra Fædrelandsvennen. Trykk på en sak for å åpne den
+i nettleseren på PC-en, og øverst for flere.
+
 Sport: 50-sports viser neste kamp for Manchester United, UFC og Formel 1. 55-formel1 viser alle
 øktene; trykk på skjermen for neste løpshelg. "Oppdater nå" står til høyre i vinduet.
 

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="nb">
+<meta charset="utf-8">
+<style>
+  body { margin: 0; width: 320px; height: 240px; box-sizing: border-box; padding: 6px 8px 8px; display: grid; grid-template: minmax(0, 1fr) 68px 66px / minmax(0, 1fr); gap: 6px;
+         color: #fff; font-family: "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; background: linear-gradient(160deg, #11173a, #090b1a 60%, #0d1436); }
+  .now { min-height: 0; display: flex; align-items: center; gap: 8px; padding: 0 4px; }
+  .now img { flex: none; width: 78px; height: 78px; }
+  .temp { flex: none; font-size: 46px; line-height: 1; font-weight: 700; }
+  .text { flex: 1; min-width: 0; text-align: right; }
+  .text div:not(.what) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .place { font-size: 18px; line-height: 21px; font-weight: 600; }
+  .what { font-size: 13px; line-height: 15px; margin-bottom: 1px; color: #c3caf0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .more { font-size: 12px; line-height: 14px; color: #979fc6; }
+  .row { display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; text-align: center; border: 1px solid #2f3660; border-radius: 12px;
+         background: linear-gradient(#20264a, #151a33); }
+  .row div { font-size: 14px; line-height: 17px; font-weight: 600; white-space: nowrap; }
+  .row img { display: block; margin: -1px auto; width: 30px; height: 30px; }
+  .row .label { font-size: 12px; line-height: 15px; font-weight: 400; color: #aab2d8; }
+  .cold { color: #7db8ff; }
+  .low { font-weight: 400; color: #979fc6; }
+  .empty { grid-row: span 3; place-self: center; font-size: 16px; color: #979fc6; }
+</style>
+<body>
+<script>
+// Data: services/weather.rs. The pictures are MET Norway's own (icons/LICENSE), with lighter rain and moon.
+const en = window.espLang === 'en', locale = en ? 'en-GB' : 'nb-NO';
+const SKY = { clearsky: ['Klarvær', 'Clear sky'], fair: ['Lettskyet', 'Fair'], partlycloudy: ['Delvis skyet', 'Partly cloudy'], cloudy: ['Skyet', 'Cloudy'], fog: ['Tåke', 'Fog'] };
+const FALLS = { rain: ['regn', 'rain'], sleet: ['sludd', 'sleet'], snow: ['snø', 'snow'] };
+// "lightrainshowersandthunder_day" -> "Lette regnbyger og torden". Some names from MET have an s too many.
+function describe(symbol) {
+  const name = symbol.split('_')[0], [, force, kind, showers, thunder] = /^(light|heavy)?s?(rain|sleet|snow)(showers)?(andthunder)?$/.exec(name) || [];
+  if (!kind) return SKY[name]?.[+en] ?? '';
+  const words = en ? [force, FALLS[kind][1], showers]
+    : [{ light: showers ? 'lette' : 'lett', heavy: showers ? 'kraftige' : kind === 'snow' ? 'tett' : 'kraftig' }[force], FALLS[kind][0] + (showers ? 'byger' : '')];
+  const text = words.filter(Boolean).join(' ') + (thunder ? (en ? ' and thunder' : ' og torden') : '');
+  return text[0].toUpperCase() + text.slice(1);
+}
+function add(parent, className, text = '', tag = 'div') {
+  const e = parent.appendChild(document.createElement(tag));
+  e.className = className;
+  e.textContent = text;
+  return e;
+}
+const picture = (parent, symbol) => add(parent, '', '', 'img').src = `icons/${symbol}.svg`;
+const degrees = t => `${Math.round(t) || 0}°`; // || 0: no "-0"
+const number = n => n.toLocaleString(locale, { maximumFractionDigits: 1 });
+
+async function show(d) {
+  const page = new DocumentFragment();
+  if (!d.now) add(page, 'empty', d.error ? (en ? 'No answer from Yr' : 'Får ikke svar fra Yr') : en ? 'Loading …' : 'Henter …');
+  else forecast(page, d);
+  // Swap when the pictures are ready, or the page is shown without them.
+  await Promise.allSettled([...page.querySelectorAll('img')].map(img => img.decode()));
+  document.body.replaceChildren(page);
+}
+function forecast(page, d) {
+  const now = add(page, 'now');
+  picture(now, d.now.symbol);
+  add(now, d.now.temp < 0 ? 'temp cold' : 'temp', degrees(d.now.temp));
+  const text = add(now, 'text');
+  add(text, 'place', d.place);
+  add(text, 'what', describe(d.now.symbol));
+  add(text, 'more', `${number(d.now.rain)} mm · ${number(d.now.wind)} m/s`);
+  add(text, 'more', en ? 'Yr / MET Norway' : 'Yr / MET Norge');
+  const hours = add(page, 'row');
+  for (const h of d.hours) {
+    const e = add(hours, '');
+    add(e, 'label', new Date(h.time).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }));
+    picture(e, h.symbol);
+    add(e, h.temp < 0 ? 'cold' : '', degrees(h.temp));
+  }
+  const days = add(page, 'row');
+  for (const day of d.days) {
+    const e = add(days, '');
+    add(e, 'label', new Date(`${day.date}T12:00`).toLocaleDateString(locale, { weekday: 'short' }));
+    picture(e, day.symbol);
+    const t = add(e, day.max < 0 ? 'cold' : '', degrees(day.max));
+    add(t, 'low', ` ${degrees(day.min)}`, 'span');
+  }
+}
+let last = '';
+async function draw() {
+  let text = '{"error":true}';
+  try { text = JSON.stringify(await (await fetch('/api/weather')).json()); } catch {}
+  if (text !== last) await show(JSON.parse(text));
+  last = text;
+}
+draw(); setInterval(draw, 2000);
+</script>
+</body>
+</html>

@@ -1,18 +1,19 @@
 //! Right: settings for the page that is shown.
 
-use std::sync::atomic::Ordering;
+use std::{sync::{atomic::Ordering, mpsc}, thread};
 
 use chrono::{DateTime, Datelike, Local, NaiveDate};
 use eframe::egui::{self, RichText};
 
 use super::{
-    App,
+    App, Cities,
     theme::{self, Icon, bold},
 };
 use crate::{
     actions::{Action, Binding, MediaKey},
     holidays, keys, pages,
     lang::{self, tr, trf},
+    services::weather::{self, City},
 };
 
 const MEDIA: [(MediaKey, &str, &str); 6] = [
@@ -88,6 +89,9 @@ impl App {
         }
         if page.id.contains("klokke") {
             countdown(ui, &mut self.config.countdown);
+        }
+        if page.id.contains("vaer") {
+            city(ui, &mut self.config.city, &mut self.city_text, &mut self.cities);
         }
         ui.separator();
         let heading = |ui: &mut egui::Ui, icon, text| {
@@ -166,6 +170,55 @@ fn countdown(ui: &mut egui::Ui, choice: &mut String) {
             }
         }
     });
+}
+
+/// Search, and click the right one.
+fn city(ui: &mut egui::Ui, choice: &mut City, text: &mut String, cities: &mut Cities) {
+    ui.add_space(4.0);
+    ui.label(bold(trf!("By: {}", "City: {}", choice.name), 15.0));
+    let clicked = ui.horizontal(|ui| {
+        let field = ui.add(egui::TextEdit::singleline(text).hint_text(tr("Skriv en by", "Type a city")).desired_width(150.0));
+        let enter = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        ui.button(tr("Søk", "Search")).clicked() || enter
+    });
+    if clicked.inner && !text.trim().is_empty() {
+        let ((send, answer), text, ctx) = (mpsc::channel(), text.trim().to_owned(), ui.ctx().clone());
+        thread::spawn(move || {
+            let _ = send.send(weather::search(&text));
+            ctx.request_repaint();
+        });
+        *cities = Cities::Searching(answer);
+    }
+    if let Cities::Searching(answer) = cities
+        && let Ok(answer) = answer.try_recv()
+    {
+        *cities = answer.map_or(Cities::Failed, Cities::Found);
+    }
+    let say = |ui: &mut egui::Ui, text| ui.label(RichText::new(text).color(theme::MUTED).small());
+    let mut done = false;
+    match cities {
+        Cities::None => {}
+        Cities::Searching(_) => _ = say(ui, tr("Søker …", "Searching …")),
+        Cities::Failed => _ = say(ui, tr("Fikk ikke svar. Prøv igjen.", "No answer. Try again.")),
+        Cities::Found(found) if found.is_empty() => _ = say(ui, tr("Fant ingen by med det navnet.", "Found no city with that name.")),
+        Cities::Found(found) => {
+            let room = (ui.available_height() - 230.0).max(120.0);
+            egui::ScrollArea::vertical().id_salt("cities").max_height(room).show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 2.0;
+                for (long, city) in found {
+                    let row = egui::Button::selectable(city == choice, long.as_str()).truncate().min_size(egui::vec2(ui.available_width(), 26.0));
+                    if ui.add(row).on_hover_text(long.as_str()).clicked() {
+                        *choice = city.clone();
+                        done = true;
+                    }
+                }
+            });
+        }
+    }
+    if done {
+        (*text, *cities) = (String::new(), Cities::None);
+    }
+    say(ui, tr("Vær: MET Norge (Yr). Byer: Open-Meteo, GeoNames.", "Weather: MET Norway (Yr). Cities: Open-Meteo, GeoNames."));
 }
 
 fn binding(ui: &mut egui::Ui, b: &mut Binding) {

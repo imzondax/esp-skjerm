@@ -18,7 +18,17 @@ use std::{
 use eframe::egui;
 use tokio::sync::watch;
 
-use crate::{HEIGHT, Hub, Status, WIDTH, autostart, config::Config, flash, patch::Shot, lang::{self, trf}};
+use crate::{HEIGHT, Hub, Status, WIDTH, autostart, config::Config, flash, patch::Shot, lang::{self, trf}, services::weather::City};
+
+/// What the search for a city has found.
+#[derive(Default)]
+enum Cities {
+    #[default]
+    None,
+    Searching(mpsc::Receiver<anyhow::Result<Vec<(String, City)>>>),
+    Found(Vec<(String, City)>),
+    Failed,
+}
 
 pub struct App {
     hub: &'static Hub,
@@ -45,6 +55,9 @@ pub struct App {
     password: String,
     importing: Option<mpsc::Receiver<settings::Imported>>,
     import_text: String,
+    // The weather page
+    city_text: String,
+    cities: Cities,
     // Closing
     tray: Option<tray::Tray>,
     ask_close: bool,
@@ -106,6 +119,8 @@ pub fn run(hub: &'static Hub, rt: &tokio::runtime::Runtime) -> eframe::Result {
             password: String::new(),
             importing: None,
             import_text: String::new(),
+            city_text: String::new(),
+            cities: Cities::default(),
             tray,
             ask_close: false,
             ask_delete: None,

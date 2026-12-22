@@ -21,7 +21,7 @@ mkdir -p "$out" dist
 cp target/dist/release/esp-skjerm.exe LES-MEG.txt README.txt PLUGINS.md "$out/"
 cp ../esp-view/LICENSE-NiceMCU.txt "$out/"
 cp -r plugins "$out/"
-rm -rf "$out/plugins/50-apper" # addresses on the owner's own network
+rm -rf "$out/plugins/50-apper" "$out/plugins/60-plex" # addresses and a key on the owner's own network
 rm -f "$out"/plugins/50-sports/*.png # logos that are not ours to share
 
 user=$(basename ~)
