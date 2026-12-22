@@ -135,7 +135,7 @@ fn main() -> Result<()> {
     window.map_err(|e| anyhow!("{e}"))
 }
 
-async fn run(hub: &'static Hub, input: mpsc::UnboundedReceiver<Input>) -> Result<()> {
+async fn run(hub: &'static Hub, mut input: mpsc::UnboundedReceiver<Input>) -> Result<()> {
     let listener = tokio::net::TcpListener::bind(server::ADDR)
         .await
         .with_context(|| lang::trf!("{} er opptatt. Kjører programmet allerede?", "{} is in use. Is the program already running?", server::ADDR))?;
@@ -144,7 +144,22 @@ async fn run(hub: &'static Hub, input: mpsc::UnboundedReceiver<Input>) -> Result
     std::thread::spawn(move || serial::run(hub));
     tokio::select! {
         r = server::serve(listener, hub) => r,
-        r = chrome::run(hub, input, Box::new(keys::Keyboard::start())) => r,
+        _ = draw(hub, &mut input) => Ok(()),
         _ = wifi::run(hub) => Ok(()),
+    }
+}
+
+/// Starts Chrome again if it stops, so the display comes back by itself.
+async fn draw(hub: &Hub, input: &mut mpsc::UnboundedReceiver<Input>) {
+    let keyboard = keys::Keyboard::start();
+    loop {
+        if let Err(e) = chrome::run(hub, input, &keyboard).await {
+            let text = lang::trf!("{e}. Prøver igjen …", "{e}. Trying again …");
+            if hub.status.borrow().error.is_none() {
+                hub.log(text.clone());
+            }
+            hub.status.send_modify(|s| s.error = Some(text));
+        }
+        tokio::time::sleep(Duration::from_secs(3)).await;
     }
 }

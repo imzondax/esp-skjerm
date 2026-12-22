@@ -19,10 +19,12 @@ use crate::{
 pub fn run(hub: &Hub) {
     // Ports that never answered: another CH340 device, so leave it alone until it is plugged in again.
     let mut silent: Vec<String> = Vec::new();
+    let mut told = String::new(); // the last error in the log, so it is not repeated every second
     let mut reconnect = hub.reconnect.subscribe();
     loop {
         if hub.setup.borrow().busy || reconnect.has_changed().unwrap_or(false) {
             reconnect.mark_unchanged();
+            told.clear();
             silent.clear(); // it may get our firmware now, or the user asked for a new try
         }
         if !hub.setup.borrow().busy {
@@ -37,7 +39,17 @@ pub fn run(hub: &Hub) {
                 hub.status.send_modify(|s| s.usb = false);
                 match answered {
                     Ok(false) => silent.push(port.name.clone()),
-                    _ if was_up => hub.log(trf!("USB: frakoblet {}", "USB: disconnected {}", port.name)),
+                    _ if was_up => {
+                        told.clear();
+                        hub.log(trf!("USB: frakoblet {}", "USB: disconnected {}", port.name));
+                    }
+                    Err(e) => {
+                        let text = trf!("USB: kan ikke bruke {}. Er den åpen i et annet program? ({e})", "USB: cannot use {}. Is it open in another program? ({e})", port.name);
+                        if text != told {
+                            hub.log(text.clone());
+                            told = text;
+                        }
+                    }
                     _ => {}
                 }
             }

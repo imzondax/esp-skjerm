@@ -20,8 +20,9 @@ use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async, tungsten
 
 use crate::{
     HEIGHT, Hub, Input, Phase, WIDTH,
-    actions::{Action, Binding, Executor, Guard},
-    gesture::Swipe,
+    actions::{Action, Binding, Guard},
+    gesture::{Meaning, Touch},
+    keys::Keyboard,
     patch::{Frame, Shot},
     pages::{self, Zone, Zones},
     server,
@@ -41,13 +42,13 @@ impl Page {
         if let Some(s) = &self.session {
             msg["sessionId"] = json!(s);
         }
-        self.ws.send(Message::text(msg.to_string())).await?;
+        self.ws.send(Message::text(msg.to_string())).await.context(tr("Chrome ble lukket", "Chrome was closed"))?;
         Ok(self.next_id)
     }
 
     async fn recv(&mut self) -> Result<Value> {
         loop {
-            match self.ws.next().await.context(tr("Chrome ble lukket", "Chrome was closed"))?? {
+            match self.ws.next().await.and_then(Result::ok).context(tr("Chrome ble lukket", "Chrome was closed"))? {
                 Message::Text(t) => return Ok(serde_json::from_str(&t)?),
                 Message::Close(_) => bail!(tr("Chrome ble lukket", "Chrome was closed")),
                 _ => {}
@@ -112,7 +113,7 @@ struct Turning {
 /// How long the slide takes on the ESP32, roughly. Taps in that time could hit a button that isn't there yet.
 const SLIDE: Duration = Duration::from_millis(500);
 
-pub async fn run(hub: &Hub, mut input: UnboundedReceiver<Input>, mut executor: Box<dyn Executor>) -> Result<()> {
+pub async fn run(hub: &Hub, input: &mut UnboundedReceiver<Input>, keyboard: &Keyboard) -> Result<()> {
     let mut scan = pages::scan(&pages::dir())?;
     let mut english = lang::english();
     let publish = |found: &[String]| {
@@ -127,13 +128,17 @@ pub async fn run(hub: &Hub, mut input: UnboundedReceiver<Input>, mut executor: B
     publish(&scan.0);
 
     let (_chrome, mut page) = launch().await?; // _chrome: killed on drop
-    let mut turning = Some(page.show(hub, &first(), 0).await?);
-    let mut turn = (0, 0); // number of page changes, and which way the last one went
+    // After a restart: ignore taps from the time without a picture, and go on with the same page.
+    while input.try_recv().is_ok() {}
+    let active = hub.status.borrow().active.clone();
+    let mut turning = Some(page.show(hub, &if scan.0.contains(&active) { active } else { first() }, 0).await?);
+    // Number of page changes, and which way the last one went.
+    let mut turn = hub.frame.borrow().as_ref().map_or((0, 0), |shot| (shot.turn, shot.dir));
+    hub.status.send_modify(|s| s.error = None);
     let mut settled = Instant::now();
 
-    let mut swipe = Swipe::default();
+    let mut touch = Touch::default();
     let mut guard = Guard::default();
-    let mut pressed: Option<(Zone, Instant)> = None;
     let restart_wait = || hub.status.send_modify(|s| s.shown_at = Some(Instant::now()));
     restart_wait();
     let mut tick = tokio::time::interval(Duration::from_secs(1));
@@ -196,30 +201,28 @@ pub async fn run(hub: &Hub, mut input: UnboundedReceiver<Input>, mut executor: B
                     }
                     Input::Step(dir) => go = neighbour(hub, dir),
                     Input::Touch(phase, x, y) => {
+                        let pinned = hub.status.borrow().pinned;
+                        let mut zone = None;
                         if phase == Phase::Down {
                             let still = turning.is_none() && Instant::now() >= settled;
-                            let zone = pages::hit(&hub.status.borrow().zones, x, y).filter(|_| still).cloned();
+                            zone = pages::hit(&hub.status.borrow().zones, x, y).filter(|_| still).cloned();
                             let name = zone.as_ref().map_or(String::new(), |z| format!(" {}", z.btn));
                             hub.status.send_modify(|s| s.last_touch = format!("{x}, {y}{name}"));
-                            pressed = zone.map(|z| (z, Instant::now()));
-                            // A locked page has no swipes to wait for, so its buttons react at once.
-                            if hub.status.borrow().pinned && let Some((zone, down)) = pressed.take_if(|(z, _)| binding(hub, z).hold_ms == 0) {
-                                page.fired(&zone, fire(hub, &mut guard, &mut *executor, &zone, down)).await?;
-                            }
                         }
-                        if let Some(dir) = swipe.feed(phase, x, y) {
-                            pressed = None;
-                            page.mouse(Phase::Up, -10, -10).await?; // off the page, so a swipe never clicks
-                            if !hub.status.borrow().pinned {
-                                go = neighbour(hub, dir);
+                        // A locked page has no swipes to wait for, so its buttons react at once.
+                        let at_once = pinned && zone.as_ref().is_some_and(|z| binding(hub, z).hold_ms == 0);
+                        match touch.feed(phase, x, y, zone, at_once) {
+                            Meaning::Swipe(dir) => {
+                                page.mouse(Phase::Up, -10, -10).await?; // off the page, so a swipe never clicks
+                                if !pinned {
+                                    go = neighbour(hub, dir);
+                                }
                             }
-                        } else {
-                            page.mouse(phase, x, y).await?;
-                            if phase == Phase::Up && let Some((zone, down)) = pressed.take()
-                                && pages::hit(std::slice::from_ref(&zone), x, y).is_some()
-                            {
-                                page.fired(&zone, fire(hub, &mut guard, &mut *executor, &zone, down)).await?;
+                            Meaning::Press(zone, down) => {
+                                page.mouse(phase, x, y).await?;
+                                page.fired(&zone, fire(hub, &mut guard, keyboard, &zone, down)).await?;
                             }
+                            Meaning::Nothing => page.mouse(phase, x, y).await?,
                         }
                     }
                 }
@@ -242,10 +245,12 @@ pub async fn run(hub: &Hub, mut input: UnboundedReceiver<Input>, mut executor: B
                         go = pages::step(&config.pages, &status.found, &status.active, 1).map(|id| (id, 1));
                     }
                 }
+                // The window saves its own copy of the settings, and can overwrite a page that was just added.
+                hub.config.send_if_modified(|c| pages::merge(&mut c.pages, &scan.0));
             }
         }
         if let Some((id, dir)) = go {
-            pressed = None;
+            touch.cancel();
             restart_wait();
             tick.reset(); // so the change comes on time and not up to a second late
             turning = Some(page.show(hub, &id, dir).await?);
@@ -264,13 +269,13 @@ fn binding(hub: &Hub, zone: &Zone) -> Binding {
 }
 
 /// Returns whether the tap counted.
-fn fire(hub: &Hub, guard: &mut Guard, executor: &mut dyn Executor, zone: &Zone, down: Instant) -> bool {
+fn fire(hub: &Hub, guard: &mut Guard, keyboard: &Keyboard, zone: &Zone, down: Instant) -> bool {
     let page = hub.status.borrow().active.clone();
     let binding = binding(hub, zone);
     let (counted, result) = match guard.check(&page, &zone.btn, &binding, down, Instant::now()) {
         Err(why) => (false, trf!("ignorert, {why}", "ignored, {why}")),
         Ok(()) if binding.action == Action::None => (true, tr("ingen handling valgt", "no action chosen").into()),
-        Ok(()) => match executor.run(&binding.action) {
+        Ok(()) => match keyboard.run(&binding.action) {
             Ok(()) => (true, format!("{:?}", binding.action)),
             Err(e) => (false, trf!("feilet: {e}", "failed: {e}")),
         },
@@ -286,8 +291,6 @@ fn find_browser() -> Result<PathBuf> {
     [
         r"C:\Program Files\Google\Chrome\Application\chrome.exe",
         r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-        "/usr/bin/chromium",
-        "/usr/bin/google-chrome",
     ]
     .iter()
     .map(PathBuf::from)

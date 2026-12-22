@@ -5,7 +5,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use anyhow::Result;
 use serde::{Deserialize, Serialize};
 
 use crate::lang::tr;
@@ -43,11 +42,6 @@ impl Default for Binding {
     fn default() -> Self {
         Self { action: Action::None, cooldown_ms: 50, hold_ms: 0 }
     }
-}
-
-/// Carries out actions. `keys::Keyboard` is the only one; a virtual gamepad would be another.
-pub trait Executor: Send {
-    fn run(&mut self, action: &Action) -> Result<()>;
 }
 
 /// Stops double taps and accidental touches.

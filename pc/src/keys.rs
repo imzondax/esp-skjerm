@@ -7,7 +7,7 @@ use anyhow::{Result, anyhow};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
 use crate::{
-    actions::{Action, Executor, MediaKey},
+    actions::{Action, MediaKey},
     lang::{tr, trf},
 };
 
@@ -32,10 +32,8 @@ impl Keyboard {
         });
         Self { queue }
     }
-}
 
-impl Executor for Keyboard {
-    fn run(&mut self, action: &Action) -> Result<()> {
+    pub fn run(&self, action: &Action) -> Result<()> {
         let chord = match action {
             Action::None => return Ok(()),
             Action::Keys(text) => parse(text).map_err(|e| anyhow!(e))?,

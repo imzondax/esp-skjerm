@@ -17,7 +17,7 @@ use crate::{
     lang::{english, tr, trf},
 };
 
-#[derive(Clone, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Zone {
     pub btn: String,
     pub label: String,

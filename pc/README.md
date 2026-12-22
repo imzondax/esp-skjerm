@@ -22,7 +22,7 @@ ESP32 and not with the mouse in the program. If the game runs as administrator, 
 - `chrome.rs`: draws the pages, runs the rotation and finds out which button was hit.
 - `pages.rs`: page folders, order and touch zones. `zones.js` reports where the buttons are.
 - `import.rs`: brings in plugins from a zip file or a folder.
-- `actions.rs`: actions, protection against double taps, and `Executor`. `keys.rs` presses keys on the PC.
+- `actions.rs`: actions and protection against double taps. `gesture.rs` tells taps and swipes apart. `keys.rs` presses keys on the PC.
 - `lang.rs`: Norwegian and English. `tr("norsk", "English")` picks one, and `trf!` does the same with values.
 - `autostart.rs`: start with Windows.
 - `config.rs`: settings, saved in `%APPDATA%\ESP-skjerm\config.json`.

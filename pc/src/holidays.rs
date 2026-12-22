@@ -79,7 +79,8 @@ pub fn upcoming(now: NaiveDateTime) -> Vec<Holiday> {
 }
 
 pub fn target(choice: &str, now: NaiveDateTime) -> Option<Holiday> {
-    upcoming(now).into_iter().find(|h| choice == NEXT || h.id == choice)
+    // On New Year's Eve the wait is for midnight, so "next" goes straight to New Year's Day.
+    upcoming(now).into_iter().find(|h| h.id == choice || choice == NEXT && h.id != "nyttarsaften")
 }
 
 #[cfg(test)]
@@ -106,9 +107,19 @@ mod tests {
         assert_eq!(target(NEXT, at("2026-12-22T12:00:00")).unwrap().start, at("2026-12-24T17:00:00"));
         assert_eq!(id(NEXT, "2026-12-24T23:59:00"), "julaften"); // still today
         assert_eq!(id(NEXT, "2026-12-25T00:00:00"), "juledag1");
+        assert_eq!(id(NEXT, "2026-12-31T12:00:00"), "nyttarsdag"); // to midnight
+        assert_eq!(id("nyttarsaften", "2026-12-31T12:00:00"), "nyttarsaften");
         assert_eq!(id(NEXT, "2027-05-17T09:00:00"), "mai17"); // also Whit Monday that year
         assert_eq!(target("julaften", at("2026-12-25T00:00:00")).unwrap().start, at("2027-12-24T17:00:00"));
         assert!(target(NONE, at("2026-12-22T12:00:00")).is_none());
         assert_eq!(upcoming(at("2026-12-22T12:00:00")).len(), 18);
+    }
+
+    #[test]
+    fn every_theme_is_drawn() {
+        let page = include_str!("../plugins/10-klokke/index.html");
+        for day in of_year(2027) {
+            assert!(page.contains(&format!("\n  {}: {{ text:", day.theme)), "{} has no drawing", day.theme);
+        }
     }
 }

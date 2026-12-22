@@ -26,8 +26,8 @@ enum Kind : uint8_t { kDrawn = 0, kDown = 1, kMove = 2, kUp = 3, kAlive = 4, kAg
 
 constexpr uint16_t kVersion = 3;  // same as VERSION in pc/src/protocol.rs
 constexpr uint16_t kPort = 7777;
-constexpr uint32_t kBaud = 2000000;  // same as BAUD in pc/src/usb.rs; the most the CH340C can do
-constexpr uint32_t kMaxFrame = 60000;  // same as MAX_FRAME in pc/src/device.rs
+constexpr uint32_t kBaud = 2000000;  // same as BAUD in pc/src/protocol.rs; the most the CH340C can do
+constexpr uint32_t kMaxFrame = 60000;  // same as MAX_FRAME in pc/src/protocol.rs
 constexpr size_t kBlockPixels = 2048;  // MAX_BUFFERED_PIXELS in JPEGDEC
 constexpr int kBacklightChannel = 15;
 
