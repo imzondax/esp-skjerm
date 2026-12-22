@@ -29,6 +29,9 @@ Flytter du mappen, må du krysse av på nytt.
 Lukker du vinduet, kan du la programmet kjøre i bakgrunnen. Klikk på ikonet ved klokka (kanskje bak pilen ^)
 eller start programmet på nytt for å få vinduet tilbake. Høyreklikk på ikonet for å avslutte.
 
+Klokke: velg side 10-klokke, og velg nedtelling i listen til høyre. Siden får tema etter dagen, for eksempel
+jul, påske eller 17. mai.
+
 Sport: 50-sports viser neste kamp for Manchester United, UFC og Formel 1. 55-formel1 viser alle
 øktene; trykk på skjermen for neste løpshelg. "Oppdater nå" står til høyre i vinduet.
 

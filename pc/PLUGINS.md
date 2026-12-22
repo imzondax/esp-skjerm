@@ -86,6 +86,7 @@ Read it with `fetch('/api/name')`. The answer is JSON.
 | --- | --- | --- |
 | `/api/pc` | `cpu` (percent), `ram_used` and `ram_total` (bytes) | every second |
 | `/api/media` | `title`, `artist`, `art` (a picture for `img.src`, or `null`), `playing`, `position` and `length` (seconds). The whole answer is `null` when nothing is playing. | twice a second |
+| `/api/clock` | The holiday to count down to: `name`, `greeting`, `theme` and `start` (milliseconds, for `new Date()`). `null` when the user wants no countdown. | twice a second |
 | `/api/sports` | `events`: a list with `category` (`ManUtd`, `Ufc`, `Formula1`), `title`, `subtitle`, `start_time_utc` and `venue` (may be `null`) | every 45 minutes, can be changed |
 
 - Right after the program starts, the answer can be 404. Use `try`/`catch`, as in the example.

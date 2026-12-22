@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     Hub,
     actions::Binding,
+    holidays,
     lang::{Language, trf},
 };
 
@@ -24,11 +25,13 @@ pub struct Config {
     /// Minutes between each time the sports events are fetched.
     pub sports_minutes: u32,
     pub language: Language,
+    /// What the clock page counts down to: the id of a holiday, or one of the two words in `holidays`.
+    pub countdown: String,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Self { pages: Vec::new(), playing: true, port: None, host: "esp-skjerm.local".into(), brightness: 50, sports_minutes: 45, language: Language::default() }
+        Self { pages: Vec::new(), playing: true, port: None, host: "esp-skjerm.local".into(), brightness: 50, sports_minutes: 45, language: Language::default(), countdown: holidays::NEXT.into() }
     }
 }
 

@@ -2,26 +2,131 @@
 <html lang="nb">
 <meta charset="utf-8">
 <style>
-  body { margin: 0; width: 320px; height: 240px; display: grid; place-content: center; text-align: center;
+  body { position: relative; margin: 0; width: 320px; height: 240px; overflow: hidden; text-align: center;
          background: linear-gradient(160deg, #11173a, #090b1a 60%, #0d1436); color: #fff; font-family: "Segoe UI", sans-serif; }
-  #time { font-size: 84px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
-  #date { font-size: 20px; margin: 8px 0 18px; color: #c3caf0; }
-  #xmas { font-size: 20px; color: #b18bff; }
+  #scene { position: absolute; inset: 0; }
+  #scene svg { display: block; }
+  #text { position: relative; padding-top: 14px; }
+  body.plain #text { padding-top: 46px; }
+  #time { font-size: 72px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+  #date { font-size: 17px; line-height: 1.3; }
+  #name { margin-top: 7px; font-size: 16px; font-weight: 600; line-height: 1.25; color: var(--accent); }
+  #left { font-size: 21px; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
+  .plain #date { color: #c3caf0; }
 </style>
-<div id="time"></div><div id="date"></div><div id="xmas"></div>
+<div id="scene"></div>
+<div id="text"><div id="time"></div><div id="date"></div><div id="name"></div><div id="left"></div></div>
 <script>
-const en = window.espLang === 'en', locale = en ? 'en-GB' : 'nb-NO';
+// The day to count down to is chosen in the program (holidays.rs). Each theme has text colours and a drawing, all standing
+// still: something that moves all the time would keep the link to the display busy.
+const en = window.espLang === 'en', locale = en ? 'en-GB' : 'nb-NO', $ = id => document.getElementById(id);
+const many = (n, make) => Array.from({ length: n }, (_, i) => make(i)).join('');
+const sky = (...stops) => `<linearGradient id="sky" x2="0" y2="1">${stops.map((c, i) => `<stop offset="${i / (stops.length - 1)}" stop-color="${c}"/>`).join('')}</linearGradient><path fill="url(#sky)" d="M0 0h320v240H0z"/>`;
+// Dots scattered over the picture, the same every time, but never behind the text where they look like punctuation.
+const dots = (n, height, make) => many(n, i => {
+  const x = (i * 73 + 29) % 320, y = (i * i * 31 + i * 47 + 11) % height;
+  return x > 66 && x < 254 && y > 12 && y < 166 ? '' : make(x, y, i);
+});
+const use = (id, x, y, scale = 1, turn = 0) => `<use href="#${id}" transform="translate(${x} ${y}) rotate(${turn}) scale(${scale})"/>`;
+
+const THEMES = {
+  jul: { text: '#fff', accent: '#ffd76a', draw: () => sky('#0b2340', '#14444a', '#1d5a4e') + `
+    <defs>
+      <g id="tree"><path fill="#5b3a26" d="M-4 0h8v8h-8z"/><path fill="#0f5a3a" d="M0-62L16-36H9L22-16H13L27 2H-27L-13-16H-22L-9-36H-16z"/>
+        <path fill="#f3fbff" d="M0-62L9-47q-5 4-9 0-4 4-9 0zM-9-36h-4l-3 0 5-8q6 5 11 1 5 4 11-1l5 8h-7q-9 5-18 0z" opacity=".9"/></g>
+      <g id="ball"><path stroke="#ffe9a8" d="M0-60V-9"/><circle r="9"/><path fill="#ffe9a8" d="M-3-12h6v4h-6z"/><circle cx="-3" cy="-3" r="2.500" fill="#fff" opacity=".7"/></g>
+    </defs>
+    ${dots(90, 190, (x, y, i) => `<circle cx="${x}" cy="${y}" r="${1 + i % 3 * .6}" fill="#fff" opacity="${.35 + i % 4 * .15}"/>`)}
+    <path fill="#cfe6f2" d="M0 206q70-30 150-8t170-12v54H0z"/>
+    ${use('tree', 34, 212, .95)}${use('tree', 288, 206, 1.1)}${use('tree', 250, 214, .7)}${use('tree', 72, 216, .6)}
+    <path fill="#fff" d="M0 220q90-22 170-6t150-6v32H0z"/>
+    <g transform="translate(160 218)"><path fill="#d3202f" d="M-17-20h34v24h-34z"/><path fill="#ffd76a" d="M-3-20h6v24h-6zM-17-11h34v5h-34z"/><path fill="none" stroke="#ffd76a" stroke-width="3" d="M0-21q-12-12-13-3 2 5 13 3 11 2 13-3-1-9-13 3"/></g>
+    <g fill="#d3202f">${use('ball', 22, 46)}${use('ball', 298, 40)}</g><g fill="#e8b93a">${use('ball', 46, 22, .8)}${use('ball', 274, 18, .8)}</g>` },
+
+  paske: { text: '#4a3410', accent: '#8a4b00', draw: () => sky('#ffd95a', '#ffe98f', '#fff6cf') + `
+    <defs><g id="egg"><ellipse rx="12" ry="15.500"/><path fill="none" stroke="#fff" stroke-width="2.500" d="M-11-4l5.500 4L0-4l5.500 4L11-4M-10.500 6h21"/></g></defs>
+    <circle cx="282" cy="34" r="19" fill="#fff3b0"/>${many(12, i => `<path stroke="#fff3b0" stroke-width="3" stroke-linecap="round" d="M282 8v-7" transform="rotate(${i * 30} 282 34)"/>`)}
+    <path fill="#b9cfe0" d="M0 214l48-46 30 26 44-40 52 46 40-32 50 40 56-34v66H0z"/>
+    <path fill="#fff" d="M48 168l16 14-10-2-7 6-9-8zM122 154l18 16-10-1-8 7-9-8-9 3zM214 168l13 10-9 0-6 5-8-7z"/>
+    <path fill="#fff" d="M0 212q80-18 160-4t160-6v38H0z"/>
+    <g transform="translate(262 196)"><path fill="#a4302a" d="M-20 0h40v20h-40z"/><path fill="#5c1d1a" d="M-26 2L0-17 26 2z"/><path fill="#ffe48a" d="M-13 5h10v8h-10z"/><path fill="#5c1d1a" d="M4 5h9v15H4z"/></g>
+    <g fill="#9a5bd0">${use('egg', 36, 220, 1, -14)}</g><g fill="#34a56f">${use('egg', 196, 222, .85, 12)}</g><g fill="#ef6a8b">${use('egg', 62, 224, .8, 10)}</g>
+    <g transform="translate(132 214)"><path stroke="#e07b1a" stroke-width="3" d="M-5 15v8M5 15v8"/><circle r="17" fill="#ffc91f"/><circle cy="-21" r="12" fill="#ffc91f"/><circle cx="-4" cy="-23" r="1.800" fill="#4a3410"/><circle cx="5" cy="-23" r="1.800" fill="#4a3410"/><path fill="#f07d16" d="M-3-19h7l-3.500 5z"/><path fill="#f0b000" d="M-17-3q-9 8 1 12zM17-3q9 8-1 12z"/></g>` },
+
+  mai1: { text: '#fff', accent: '#ffd9a0', draw: () => sky('#8f0f22', '#c01c2c', '#e0453a') + `
+    <defs><g id="banner"><path stroke="#5a1a12" stroke-width="3.500" d="M0 0V-56"/><path fill="#ff3b3b" stroke="#ffd9a0" d="M1-56q12-6 22 0t20-2v26q-10 6-20 2t-22 0z"/></g>
+      <g id="rose"><path fill="none" stroke="#2f7a44" stroke-width="3" d="M0 0q3 14-2 30"/><path fill="#2f7a44" d="M0 17q12-9 15 0-7 7-15 0z"/><circle r="10" fill="#ff5a66"/><path fill="none" stroke="#a30f25" stroke-width="2" stroke-linecap="round" d="M-1 0q4-4 5 1t-7 3-3-9 12-1 1 11"/></g></defs>
+    <g fill="#ffb45e" opacity=".16">${many(9, i => `<path d="M160 250L${-60 + i * 55}-20h24z"/>`)}</g>
+    ${use('banner', 26, 214)}${use('banner', 88, 206, .8)}${use('banner', 196, 206, .8)}${use('banner', 254, 214)}
+    <g fill="#5e0b17">${many(12, i => `<circle cx="${14 + i * 27}" cy="${212 - i % 3 * 4}" r="9"/><path d="M${-2 + i * 27} 246q0-24 16-24t16 24z"/>`)}</g>
+    ${use('rose', 146, 196)}${use('rose', 22, 26, .9, -20)}${use('rose', 298, 26, .9, 20)}` },
+
+  mai17: { text: '#fff', accent: '#ffd9de', draw: () => sky('#0a2a6b', '#1c4c9c', '#4d86cc') + `
+    <defs><g id="flag"><path fill="#d2142d" d="M0 0h44v32H0z"/><path fill="#fff" d="M12 0h8v32h-8zM0 12h44v8H0z"/><path fill="#00205b" d="M14 0h4v32h-4zM0 14h44v4H0z"/></g>
+      <g id="pole"><path stroke="#e8edf7" stroke-width="3" stroke-linecap="round" d="M0 0v78"/><circle cy="-1" r="3" fill="#ffd76a"/>${use('flag', 1.5, 3)}</g>
+      <g id="bow"><path fill="#d2142d" d="M-7 0h5l-5 24-5-6z"/><path fill="#fff" d="M-2 0h4v22h-4z"/><path fill="#7ba4ff" d="M2 0h5l5 18-5 6z"/><circle r="8" fill="#d2142d"/><circle r="5.500" fill="#fff"/><circle r="3" fill="#00205b"/></g></defs>
+    <path fill="#2f8f4e" d="M0 214q80-22 160-8t160-4v38H0z"/>
+    ${use('pole', 24, 164)}${use('pole', 92, 170, .85)}${use('pole', 186, 170, .85)}${use('pole', 252, 164)}
+    <g fill="#8fd36a">${many(30, i => `<ellipse cx="${(i * 41 + 8) % 320}" cy="${222 + i * 7 % 16}" rx="5" ry="3" transform="rotate(${i * 50} ${(i * 41 + 8) % 320} ${222 + i * 7 % 16})"/>`)}</g>
+    ${use('bow', 26, 26, 1.2)}${use('bow', 294, 26, 1.2)}` },
+
+  pinse: { text: '#123a63', accent: '#8a4a00', draw: () => sky('#8fd0ff', '#c9eaff', '#fff4d6') + `
+    <defs><g id="cloud" fill="#fff"><circle r="15"/><circle cx="20" cy="-7" r="19"/><circle cx="42" cy="1" r="14"/><path d="M-6 3h52v12H-6z"/></g>
+      <g id="lily"><path fill="none" stroke="#3f8f4a" stroke-width="3" d="M0 0q-3 16 1 34"/><path fill="#fff" stroke="#d9c7e8" d="M0 2q-15-3-15-17 9 1 11 7 0-9 4-14 4 5 4 14 2-6 11-7 0 14-15 17z"/><path stroke="#f0a81e" stroke-width="2" d="M0-2v-9"/></g></defs>
+    <g fill="#fff" opacity=".45">${many(7, i => `<path d="M160 236L${-50 + i * 62}-10h26z"/>`)}</g>
+    ${use('cloud', 12, 40, .7)}${use('cloud', 274, 30, .75)}
+    <path fill="#8ccf7e" d="M0 216q80-20 160-8t160-4v36H0z"/>
+    ${use('lily', 34, 200)}${use('lily', 62, 208, .8, 8)}${use('lily', 286, 198)}${use('lily', 258, 208, .8, -8)}
+    <g transform="translate(160 202)"><path fill="#fff" stroke="#9db9d6" d="M-30 2q12-1 18-8-12-6-14-22 18 2 26 14 10-14 28-15-2 18-17 26 6 1 9-4 6-1 9 3l7 2-6 3q-4 11-20 11-18 0-26-6l-14 5z"/><circle cx="23" cy="-2" r="1.500" fill="#123a63"/><path fill="none" stroke="#3f8f4a" stroke-width="2" d="M35 1q8 4 8 13"/><path fill="#3f8f4a" d="M40 6q8-4 9 2-5 3-9-2zM43 12q-8-1-8 5 6 1 8-5z"/></g>` },
+
+  sankthans: { text: '#fff', accent: '#ffd27a', draw: () => sky('#2b2a6b', '#8d4a86', '#ff9a5c') + `
+    <circle cx="258" cy="172" r="17" fill="#ffe2a0"/>
+    <path fill="#3b2a5c" d="M0 180l40-18 46 14 60-20 54 22 56-14 64 16v20H0z"/>
+    <path fill="#5b4a8c" d="M0 190h320v50H0z"/>
+    <g stroke="#ffc58a" stroke-width="2" stroke-linecap="round" opacity=".8">${many(9, i => `<path d="M${234 + i * 17 % 38} ${195 + i * 4.500}h${22 - i * 2}"/>`)}</g>
+    <path fill="#241a3a" d="M0 222q60-16 120-8t110 26H0z"/>
+    <g transform="translate(84 216)"><circle cy="-14" r="42" fill="#ffb14a" opacity=".22"/><path fill="#ff6a1f" d="M-22 0q-8-20 6-32 0 8 6 10-2-20 12-34 0 14 9 22 3-5 2-11 18 18 9 45z"/><path fill="#ffd24a" d="M-11 0q-5-12 4-20 1 5 4 6 0-11 7-18 1 9 5 14 9 8 3 18z"/>
+      <path stroke="#6b3f22" stroke-width="7" stroke-linecap="round" d="M-26 6l48-9M-22-4l48 11"/></g>
+    <g fill="#ffd24a">${many(9, i => `<circle cx="${62 + i * 19 % 46}" cy="${176 - i * 6 % 20}" r="${1 + i % 2 * .6}"/>`)}</g>
+    <g fill="#f3e6ff">${dots(30, 80, (x, y) => `<circle cx="${x}" cy="${y}" r="1"/>`)}</g>` },
+
+  nyttar: { text: '#fff', accent: '#ffd76a', draw: () => {
+    const burst = (x, y, size, color) => `<g transform="translate(${x} ${y})" stroke="${color}" stroke-width="2.200" stroke-linecap="round">${many(14, i => `<g transform="rotate(${i * 360 / 14})"><path d="M0 ${-size * .3}V${-size * (i % 2 ? .75 : 1)}"/><circle cy="${-size * (i % 2 ? .75 : 1) - 5}" r="1.300" fill="${color}" stroke="none"/></g>`)}</g>`;
+    return sky('#070a22', '#1a1650', '#4a2670')
+      + dots(70, 170, (x, y) => `<circle cx="${x}" cy="${y}" r=".9" fill="#fff" opacity=".6"/>`)
+      + burst(30, 34, 25, '#ff6f91') + burst(290, 38, 27, '#6fd3ff') + burst(52, 176, 30, '#ffd76a') + burst(262, 172, 32, '#a98bff') + burst(158, 196, 17, '#7dffb0')
+      + `<path fill="#0b0a24" d="M0 240v-22h22v-12h20v16h18v-24h9v-8h6v8h9v24h24v-10h26v16h22v-20h24v12h18v-24h22v30h20v-14h26v10h24v-16h30v34z"/>
+        <g fill="#ffd76a">${many(26, i => `<path d="M${6 + i * 12.300} ${225 + i * 5 % 9}h3v3h-3z"/>`)}</g>`;
+  } },
+};
+
+let day = null, shown;
 function draw() {
-  const now = new Date(), set = (id, t) => document.getElementById(id).textContent = t;
+  const now = new Date(), set = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
   set('time', now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }));
   set('date', now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' }));
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  let eve = new Date(now.getFullYear(), 11, 24);
-  if (eve < today) eve = new Date(now.getFullYear() + 1, 11, 24);
-  const days = Math.round((eve - today) / 864e5);
-  set('xmas', en ? (days === 0 ? 'Merry Christmas!' : `${days} ${days === 1 ? 'day' : 'days'} to Christmas Eve`)
-                 : days === 0 ? 'God jul!' : `${days} ${days === 1 ? 'dag' : 'dager'} til julaften`);
+  let left = '';
+  if (day) {
+    const seconds = Math.ceil((day.start - now) / 1000), minutes = Math.ceil(seconds / 60), hours = Math.floor(minutes / 60), days = Math.floor(hours / 24);
+    if (seconds <= 0) left = day.greeting;
+    else if (seconds < 3600) left = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    else left = `${days ? `${days} d ` : ''}${hours % 24} ${en ? 'h' : 't'} ${minutes % 60} min`;
+  }
+  set('name', day ? day.name : '');
+  set('left', left);
+  const theme = day ? day.theme : '';
+  if (theme === shown) return;
+  shown = theme;
+  const look = THEMES[theme];
+  document.body.classList.toggle('plain', !look);
+  document.body.style.color = look ? look.text : '';
+  document.body.style.setProperty('--accent', look ? look.accent : '#b18bff');
+  $('scene').innerHTML = look ? `<svg width="320" height="240" viewBox="0 0 320 240">${look.draw()}</svg>` : '';
 }
-draw(); setInterval(draw, 1000);
+async function load() {
+  try { day = await (await fetch('/api/clock')).json(); } catch {}
+  draw();
+}
+load(); setInterval(load, 1000);
 </script>
 </html>

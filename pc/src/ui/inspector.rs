@@ -2,7 +2,7 @@
 
 use std::sync::atomic::Ordering;
 
-use chrono::{DateTime, Local};
+use chrono::{DateTime, Datelike, Local, NaiveDate};
 use eframe::egui::{self, RichText};
 
 use super::{
@@ -11,8 +11,8 @@ use super::{
 };
 use crate::{
     actions::{Action, Binding, MediaKey},
-    keys, pages,
-    lang::{tr, trf},
+    holidays, keys, pages,
+    lang::{self, tr, trf},
 };
 
 const MEDIA: [(MediaKey, &str, &str); 6] = [
@@ -86,6 +86,9 @@ impl App {
                 ui.label(RichText::new(text).color(theme::BAD).small());
             }
         }
+        if page.id.contains("klokke") {
+            countdown(ui, &mut self.config.countdown);
+        }
         ui.separator();
         let heading = |ui: &mut egui::Ui, icon, text| {
             ui.horizontal(|ui| {
@@ -128,6 +131,41 @@ impl App {
             });
         });
     }
+}
+
+/// "tor. 24. des."
+fn short_date(date: NaiveDate) -> String {
+    if lang::english() {
+        return date.format("%a %-d %b").to_string();
+    }
+    let days = ["man.", "tir.", "ons.", "tor.", "fre.", "lør.", "søn."];
+    let months = ["jan.", "feb.", "mars", "apr.", "mai", "juni", "juli", "aug.", "sep.", "okt.", "nov.", "des."];
+    format!("{} {}. {}", days[date.weekday() as usize], date.day(), months[date.month0() as usize])
+}
+
+/// The holidays of the next year. A click chooses what the clock page counts down to.
+fn countdown(ui: &mut egui::Ui, choice: &mut String) {
+    ui.add_space(4.0);
+    ui.label(bold(tr("Nedtelling", "Countdown"), 15.0));
+    ui.horizontal(|ui| {
+        ui.selectable_value(choice, holidays::NEXT.into(), tr("Neste høytid", "Next holiday"));
+        ui.selectable_value(choice, holidays::NONE.into(), tr("Ingen", "None"));
+    });
+    ui.label(RichText::new(tr("Eller velg en dag. Røde dager er røde.", "Or choose a day. Days off are red.")).color(theme::MUTED).small());
+    let room = (ui.available_height() - 230.0).max(120.0);
+    egui::ScrollArea::vertical().id_salt("holidays").max_height(room).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 2.0;
+        for day in holidays::upcoming(Local::now().naive_local()) {
+            let selected = *choice == day.id;
+            let color = if day.red && !selected { theme::BAD } else { theme::TEXT };
+            let faint = if selected { theme::TEXT } else { theme::MUTED };
+            let text = (RichText::new(day.name).color(color), egui::Atom::grow(), RichText::new(short_date(day.start.date())).color(faint).small());
+            let row = egui::Button::selectable(selected, text).min_size(egui::vec2(ui.available_width(), 26.0));
+            if ui.add(row).clicked() {
+                *choice = day.id.into();
+            }
+        }
+    });
 }
 
 fn binding(ui: &mut egui::Ui, b: &mut Binding) {

@@ -2,6 +2,7 @@
 //! To add one: create a file here that implements `Service`, and list it in `all()`.
 
 mod apps;
+mod clock;
 mod media;
 mod pc;
 mod sports;
@@ -19,7 +20,7 @@ pub trait Service: Send {
 }
 
 fn all(hub: &'static Hub) -> Vec<Box<dyn Service>> {
-    vec![Box::new(apps::Apps), Box::new(media::Media), Box::new(sports::Sports::new(hub)), Box::new(pc::Pc(sysinfo::System::new().expect("systeminfo")))]
+    vec![Box::new(apps::Apps), Box::new(clock::Clock(hub)), Box::new(media::Media), Box::new(sports::Sports::new(hub)), Box::new(pc::Pc(sysinfo::System::new().expect("systeminfo")))]
 }
 
 pub fn start(hub: &'static Hub) {

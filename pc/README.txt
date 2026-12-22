@@ -31,6 +31,9 @@ If you move the folder, turn it off and on again.
 When you close the window, you can let the program run in the background. Click the icon by the clock (maybe behind the ^ arrow)
 or start the program again to get the window back. Right-click the icon to quit.
 
+Clock: choose the page 10-clock, and pick a countdown in the list on the right. The page gets a theme to match,
+for example Christmas, Easter or 17 May.
+
 Sports: 50-sports shows the next event for Manchester United, UFC and Formula 1. 55-formula shows all the
 sessions; tap the screen for the next race weekend. "Update now" is on the right in the window.
 

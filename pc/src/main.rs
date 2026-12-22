@@ -7,6 +7,7 @@ mod chrome;
 mod config;
 mod flash;
 mod gesture;
+mod holidays;
 mod import;
 mod keys;
 mod lang;

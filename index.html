@@ -131,7 +131,7 @@
     <figure><img src="docs/screen-sports.png" width="320" height="240" loading="lazy" alt="The next football match, UFC event and Formula 1 session"><figcaption><b>Sports</b>The next Manchester United match, UFC event and Formula 1 session, in your time zone.</figcaption></figure>
     <figure><img src="docs/screen-formula1.png" width="320" height="240" loading="lazy" alt="All sessions of a Formula 1 weekend with times"><figcaption><b>Formula 1</b>Every session of the weekend, from practice to the race. Tap for the next one.</figcaption></figure>
     <figure><img src="docs/screen-pc.png" width="320" height="240" loading="lazy" alt="Processor and memory use as two bars"><figcaption><b>PC</b>Processor and memory use, updated every second.</figcaption></figure>
-    <figure><img src="docs/screen-clock.png" width="320" height="240" loading="lazy" alt="Clock, date and days until Christmas Eve"><figcaption><b>Clock</b>Time, date and the days left until Christmas Eve.</figcaption></figure>
+    <figure><img src="docs/screen-clock.png" width="320" height="240" loading="lazy" alt="Clock and date with a countdown to Christmas Eve, snow and Christmas trees"><figcaption><b>Clock</b>Counts down to the Norwegian holiday you choose, with a theme to match.</figcaption></figure>
   </div>
 </section>
 
@@ -222,6 +222,11 @@ const API = {
   pc: () => ({ cpu: 24 + 14 * Math.sin(Date.now() / 2300) + 5 * Math.sin(Date.now() / 700), ram_used: 14.2 * 2 ** 30, ram_total: 32 * 2 ** 30 }),
   media: () => ({ ...TRACKS[music.track], artist: 'Example Artist', playing: music.playing, position: position() }),
   sports: () => sports,
+  clock: () => {
+    const now = new Date(), eve = year => new Date(year, 11, 24, 17);
+    const start = eve(now.getFullYear() + (now > new Date(now.getFullYear(), 11, 25)));
+    return { name: 'Christmas Eve', greeting: 'Merry Christmas!', theme: 'jul', start: +start };
+  },
 };
 
 // Called from the page in the frame.
