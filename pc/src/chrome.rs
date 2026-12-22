@@ -210,6 +210,8 @@ pub async fn run(hub: &Hub, input: &mut UnboundedReceiver<Input>, keyboard: &Key
                             hub.status.send_modify(|s| s.last_touch = format!("{x}, {y}{name}"));
                         }
                         // A locked page has no swipes to wait for, so its buttons react at once.
+                        // The page must see the finger on the button too, or it does not light up.
+                        let (px, py) = zone.as_ref().map_or((x, y), |z| z.nearest(x, y));
                         let at_once = pinned && zone.as_ref().is_some_and(|z| binding(hub, z).hold_ms == 0);
                         match touch.feed(phase, x, y, zone, at_once) {
                             Meaning::Swipe(dir) => {
@@ -219,10 +221,11 @@ pub async fn run(hub: &Hub, input: &mut UnboundedReceiver<Input>, keyboard: &Key
                                 }
                             }
                             Meaning::Press(zone, down) => {
+                                let (x, y) = zone.nearest(x, y);
                                 page.mouse(phase, x, y).await?;
                                 page.fired(&zone, fire(hub, &mut guard, keyboard, &zone, down)).await?;
                             }
-                            Meaning::Nothing => page.mouse(phase, x, y).await?,
+                            Meaning::Nothing => page.mouse(phase, px, py).await?,
                         }
                     }
                 }

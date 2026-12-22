@@ -1,7 +1,8 @@
 // Thin client: shows JPEG frames from the PC program (../pc) and sends touches back.
-// WiFi: PC -> ESP: u32 LE length, u16 x, u16 y, u16 scroll, JPEG, or 0xFF0000nn = brightness nn. ESP -> PC: 5 bytes: kind, x u16 LE, y u16 LE.
-// USB:  PC -> ESP: 0xA5 at the start of a line + u32 LE length, u16 x, u16 y, u16 scroll, u32 CRC-32, JPEG, or a text line.
-//       ESP -> PC: text lines "!<kind> <x> <y>"; other lines are log output.
+// WiFi: PC -> ESP: u32 LE length, u16 x, u16 y, u16 scroll, u16 number, JPEG, or 0xFF0000nn = brightness nn. ESP -> PC: 5 bytes: kind, x u16 LE, y u16 LE.
+// USB:  PC -> ESP: 0xA5 at the start of a line + the same header, u32 CRC-32, JPEG, or a text line.
+//       ESP -> PC: text lines "!<kind> <x> <y> <sum>", each sent twice; other lines are log output.
+// A JPEG comes without its first bytes, which are always the same: tables.bin.
 #include <Arduino.h>
 #include <ESPmDNS.h>
 #include <JPEGDEC.h>
@@ -13,6 +14,7 @@
 #include <esp_lcd_panel_io.h>
 #include <esp_lcd_panel_ops.h>
 #include <esp_lcd_panel_vendor.h>
+#include <lwip/sockets.h>
 
 #include <algorithm>
 
@@ -24,7 +26,7 @@ namespace {
 
 enum Kind : uint8_t { kDrawn = 0, kDown = 1, kMove = 2, kUp = 3, kAlive = 4, kAgain = 5 };
 
-constexpr uint16_t kVersion = 3;  // same as VERSION in pc/src/protocol.rs
+constexpr uint16_t kVersion = 4;  // same as VERSION in pc/src/protocol.rs
 constexpr uint16_t kPort = 7777;
 constexpr uint32_t kBaud = 2000000;  // same as BAUD in pc/src/protocol.rs; the most the CH340C can do
 constexpr uint32_t kMaxFrame = 60000;  // same as MAX_FRAME in pc/src/protocol.rs
@@ -33,13 +35,14 @@ constexpr int kBacklightChannel = 15;
 
 extern const uint8_t splash_start[] asm("_binary_src_splash_jpg_start");
 extern const uint8_t splash_end[] asm("_binary_src_splash_jpg_end");
+extern const uint8_t tables_start[] asm("_binary_src_tables_bin_start");
+extern const uint8_t tables_end[] asm("_binary_src_tables_bin_end");
 
 esp_lcd_panel_handle_t panel;
 esp_lcd_panel_io_handle_t panel_io;
 SemaphoreHandle_t free_blocks;
 DMA_ATTR uint16_t blocks[2][kBlockPixels];  // one is sent to the panel while the next is decoded
 JPEGDEC jpeg;
-uint8_t* frame;
 WiFiServer server(kPort);
 WiFiClient client;
 String ssid, pass;
@@ -53,10 +56,18 @@ bool on_transfer_done(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t*,
   return woken == pdTRUE;
 }
 
+// The picture being received. It is decoded while it arrives, so it is never in memory as a whole.
+struct {
+  bool (*read)(uint8_t*, size_t);
+  uint32_t left, crc;
+  bool broken;
+} incoming;
+
 void poll_touch();  // also called while receiving and drawing, or quick taps in that time are lost
 
 int draw_block(JPEGDRAW* d) {
   poll_touch();
+  if(incoming.broken) return 0;
   static int next = 0;
   const size_t pixels = d->iWidth * d->iHeight;
   if(pixels > kBlockPixels) return 0;
@@ -152,11 +163,18 @@ bool read_touch(uint16_t& x, uint16_t& y) {
 void send_wifi(Kind kind, uint16_t x = 0, uint16_t y = 0) {
   const uint8_t m[5] = {kind, static_cast<uint8_t>(x), static_cast<uint8_t>(x >> 8), static_cast<uint8_t>(y),
                         static_cast<uint8_t>(y >> 8)};
-  if(client.connected()) client.write(m, sizeof m);
+  if(!client.connected()) return;
+  // client.write() waits 10 seconds on a dead link, and then neither touch nor USB works.
+  const bool sent = send(client.fd(), m, sizeof m, MSG_DONTWAIT) == sizeof m;
+  if(!sent && kind != kMove && kind != kAlive) client.stop();  // the PC connects again
 }
 
 void send_usb(Kind kind, uint16_t x = 0, uint16_t y = 0) {
-  Serial.printf("!%u %u %u\n", kind, x, y);
+  // The CH340C loses single characters when both sides send at once. A lost digit must not press another button,
+  // and a lost line break must not join the two copies.
+  char line[32];
+  const int n = snprintf(line, sizeof line, "\n!%u %u %u %u\n", kind, x, y, kind + x + y);
+  for(int i = 0; i < 2; ++i) Serial.write(reinterpret_cast<const uint8_t*>(line), n);
 }
 
 void send_touch(Kind kind, uint16_t x, uint16_t y) {
@@ -210,7 +228,7 @@ bool read_usb(uint8_t* out, size_t n) {
       out += got;
       n -= got;
       progress = millis();
-    } else if(millis() - progress > 200) {
+    } else if(millis() - progress > 100) {
       return false;
     } else {
       delay(1);
@@ -221,12 +239,41 @@ bool read_usb(uint8_t* out, size_t n) {
 
 struct __attribute__((packed)) Head {
   uint32_t size;
-  uint16_t x, y, scroll;
+  uint16_t x, y, scroll, number;
 };
 
-bool draw_frame(const Head& h) {
+void read_incoming(uint8_t* out, size_t n) {
+  if(!incoming.broken && incoming.read(out, n)) {
+    incoming.left -= n;
+    incoming.crc = crc32_le(incoming.crc, out, n);
+  } else {
+    incoming.broken = true;
+    memset(out, 0, n);
+  }
+}
+
+int32_t read_jpeg(JPEGFILE* file, uint8_t* out, int32_t n) {
+  n = std::min(n, file->iSize - file->iPos);
+  const int32_t stored = constrain(tables_end - tables_start - file->iPos, 0, n);
+  memcpy(out, tables_start + file->iPos, stored);
+  if(n > stored) read_incoming(out + stored, n - stored);
+  file->iPos += n;
+  return n;
+}
+
+// JPEGDEC only seeks past long headers, which our pictures do not have.
+int32_t seek_jpeg(JPEGFILE*, int32_t) {
+  incoming.broken = true;
+  return 0;
+}
+
+// False when the picture did not arrive whole.
+bool draw_frame(const Head& h, bool (*read)(uint8_t*, size_t)) {
   const uint32_t start = millis();
-  const bool ok = jpeg.openRAM(frame, h.size, draw_block) && draw_opened_jpeg(h.x, h.y);
+  incoming = {read, h.size, crc32_le(0, reinterpret_cast<const uint8_t*>(&h), sizeof h), false};
+  const bool ok = jpeg.open(nullptr, tables_end - tables_start + h.size, nullptr, read_jpeg, seek_jpeg, draw_block) && draw_opened_jpeg(h.x, h.y);
+  uint8_t rest[256];
+  while(incoming.left > 0 && !incoming.broken) read_incoming(rest, std::min<size_t>(incoming.left, sizeof rest));
   scroll_to(h.scroll);
   if(!ok) Serial.printf("[link] JPEG error %d\n", jpeg.getLastError());
 
@@ -234,12 +281,12 @@ bool draw_frame(const Head& h) {
   ++frames;
   busy_ms += millis() - start;
   if(millis() - last_log > 10000) {
-    Serial.printf("[link] %.1f fps, draw %u ms, last %u bytes, touch gap %u ms, free heap %u\n", frames * 1000.0f / (millis() - last_log),
-                  busy_ms / frames, h.size, touch_gap, ESP.getFreeHeap());
+    Serial.printf("[link] %.1f fps, receive and draw %u ms, last %u bytes, touch gap %u ms, free heap %u, WiFi signal %d dBm\n", frames * 1000.0f / (millis() - last_log),
+                  busy_ms / frames, h.size, touch_gap, ESP.getFreeHeap(), WiFi.RSSI());
     frames = busy_ms = touch_gap = 0;
     last_log = millis();
   }
-  return ok;
+  return !incoming.broken;
 }
 
 void receive_wifi_frame() {
@@ -251,26 +298,26 @@ void receive_wifi_frame() {
     ledcWrite(kBacklightChannel, size & 0xFF);
     return;
   }
-  if(!got_size || size == 0 || size > kMaxFrame || !read_wifi(reinterpret_cast<uint8_t*>(&h.x), sizeof h - 4) || !read_wifi(frame, size)) {
+  if(!got_size || size == 0 || size > kMaxFrame || !read_wifi(reinterpret_cast<uint8_t*>(&h.x), sizeof h - 4) || !draw_frame(h, read_wifi)) {
     Serial.printf("[link] bad frame (%u bytes), closing\n", size);
     client.stop();
     return;
   }
-  draw_frame(h);
-  send_wifi(kDrawn);
+  send_wifi(kDrawn, h.number);
 }
 
 void receive_usb_frame() {
+  static uint16_t expected = 0;  // a gap in the numbers means that a frame was lost; 0 starts over with a full picture
   Head h = {};
   uint32_t crc = 0;
   if(read_usb(reinterpret_cast<uint8_t*>(&h), sizeof h) && read_usb(reinterpret_cast<uint8_t*>(&crc), 4) && h.size > 0 &&
-     h.size <= kMaxFrame && read_usb(frame, h.size) && crc32_le(0, frame, h.size) == crc) {
-    draw_frame(h);
-    send_usb(kDrawn);
+     h.size <= kMaxFrame && (h.number == 0 || h.number == expected) && draw_frame(h, read_usb) && incoming.crc == crc) {
+    expected = h.number == UINT16_MAX ? 1 : h.number + 1;
+    send_usb(kDrawn, h.number);
     return;
   }
   Serial.println("[link] bad USB frame");
-  // The PC waits for an answer, so the rest of the broken frame ends in silence.
+  // The PC only has a few frames on the way without an answer, so they end in silence.
   for(uint32_t quiet = millis(); millis() - quiet < 20;) {
     if(Serial.read() >= 0) quiet = millis();
   }
@@ -326,7 +373,7 @@ void read_usb_input() {
 }  // namespace
 
 void setup() {
-  Serial.setRxBufferSize(16384);
+  Serial.setRxBufferSize(32768);  // room for the frames the PC may have on the way: Flow in pc/src/protocol.rs
   Serial.begin(kBaud);
   Serial.setRxFIFOFull(48);  // default 120 of 128 bytes: overflows at this speed when WiFi is busy
   init_display();
@@ -335,12 +382,6 @@ void setup() {
   ledcSetup(kBacklightChannel, 400, 8);
   ledcAttachPin(board::kBacklight, kBacklightChannel);
   ledcWrite(kBacklightChannel, 128);
-
-  frame = static_cast<uint8_t*>(malloc(kMaxFrame));
-  if(!frame) {
-    Serial.println("[link] no memory for the frame buffer");
-    abort();
-  }
 
   Preferences prefs;  // written by read_usb_input() above
   prefs.begin("settings", true);

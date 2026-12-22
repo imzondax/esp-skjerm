@@ -70,7 +70,7 @@ Save this as `plugins/60-coffee/index.html`. The page counts cups, shows the CPU
   what is really on in the game.
 - Ordinary `click` and `pointerdown` also work, for buttons that only the page uses.
 - A long sideways drag (80 pixels) changes page. Avoid wide sliders.
-- Make buttons at least 44 × 44 pixels, so they are easy to hit.
+- Make buttons at least 44 × 44 pixels, so they are easy to hit. A tap up to 12 pixels beside a button counts too.
 
 ## Two languages
 The program can be in Norwegian or English. A plugin does not need to care, but it can follow along:
@@ -99,7 +99,8 @@ Read it with `fetch('/api/name')`. The answer is JSON.
 - The page loads again every time it is shown. Use `localStorage` for anything it must remember.
 - All plugins share `localStorage`, so use names of your own. It can be lost if Windows cleans up temporary files.
 - Put pictures and other files in the same folder and use ordinary addresses: `<img src="logo.png">`.
-- Only what changes is sent to the display. Small changes are fast, but full-screen animations stutter.
+- Only what changes is sent to the display. Small changes are fast. Full-screen animations get about 10 pictures a second in
+  lower quality, and the picture turns sharp when it stands still.
 - Text below 13 pixels is hard to read on the display.
 
 ## Find mistakes

@@ -19,6 +19,7 @@ ESP32 and not with the mouse in the program. If the game runs as administrator, 
 
 ## Code map
 - `protocol.rs`: everything sent between PC and ESP32. `serial.rs` and `wifi.rs` are the two connections.
+- `patch.rs`: decides what to send next: changed areas, page slides, and lower quality in motion.
 - `chrome.rs`: draws the pages, runs the rotation and finds out which button was hit.
 - `pages.rs`: page folders, order and touch zones. `zones.js` reports where the buttons are.
 - `import.rs`: brings in plugins from a zip file or a folder.

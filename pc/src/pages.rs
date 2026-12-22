@@ -42,10 +42,27 @@ pub struct Zones {
     pub zones: Vec<Zone>,
 }
 
+/// A finger is wide, and near the edge of the screen it often lands beside the button. So many pixels away still count.
+const SLACK: i32 = 12;
+
+impl Zone {
+    /// The point in the button that is closest to x, y.
+    pub fn nearest(&self, x: i32, y: i32) -> (i32, i32) {
+        let into = |at: i32, start: f32, size: f32| {
+            let first = start.ceil() as i32;
+            at.clamp(first, first.max((start + size).ceil() as i32 - 1))
+        };
+        (into(x, self.x, self.w), into(y, self.y, self.h))
+    }
+}
+
+/// The closest button. Of those that cover the point, the last one, which is drawn on top.
 pub fn hit(zones: &[Zone], x: i32, y: i32) -> Option<&Zone> {
-    let (x, y) = (x as f32, y as f32);
-    // The last one is drawn on top.
-    zones.iter().rev().find(|z| x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h)
+    let away = |z: &Zone| {
+        let (nx, ny) = z.nearest(x, y);
+        (nx - x).pow(2) + (ny - y).pow(2)
+    };
+    zones.iter().rev().filter(|z| away(z) <= SLACK * SLACK).min_by_key(|z| away(z))
 }
 
 /// Next to the exe in a download; further up (pc/plugins) when run from target/.
@@ -177,6 +194,13 @@ mod tests {
         let zones = [zone("a", 0.0), zone("b", 50.0)];
         assert_eq!(hit(&zones, 49, 10).unwrap().btn, "a");
         assert_eq!(hit(&zones, 50, 10).unwrap().btn, "b");
-        assert!(hit(&zones, 50, 50).is_none());
+        // Beside a button counts, for the closest one.
+        let zones = [zone("a", 0.0), zone("b", 58.0)];
+        assert_eq!(hit(&zones, 52, 10).unwrap().btn, "a");
+        assert_eq!(hit(&zones, 55, 60).unwrap().btn, "b");
+        assert!(hit(&zones, 20, 62).is_none());
+        assert_eq!(zones[1].nearest(55, 60), (58, 49));
+        // The one on top wins.
+        assert_eq!(hit(&[zone("under", 0.0), zone("over", 0.0)], 10, 10).unwrap().btn, "over");
     }
 }

@@ -98,7 +98,8 @@ mod tests {
         assert_eq!(run(false, 152, false), ["", "press"]);
         assert_eq!(run(true, 152, false), ["press", ""]); // locked page
         assert_eq!(run(false, 20, false), ["", "swipe"]);
-        assert_eq!(run(false, 210, false), ["", ""]); // slid off the button
+        assert_eq!(run(false, 205, false), ["", "press"]); // rolled a little off the button
+        assert_eq!(run(false, 220, false), ["", ""]); // slid off the button
         assert_eq!(run(false, 152, true), ["", ""]); // the page changed
     }
 
