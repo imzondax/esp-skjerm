@@ -34,14 +34,15 @@
 <div class="bar"><div id="bar"></div></div>
 <div class="time"><span id="position"></span><span id="length"></span></div>
 <div class="deck">
-  <button data-btn="previous" data-media="Previous" aria-label="Forrige"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM19 5v14L9 12z"/></svg></button>
-  <button data-btn="play_pause" data-media="PlayPause" aria-label="Spill/pause"><svg viewBox="0 0 24 24"><path id="play" d="M7 4v16l13-8z"/></svg></button>
-  <button data-btn="next" data-media="Next" aria-label="Neste"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM5 5v14l10-7z"/></svg></button>
-  <button data-btn="volume_down" data-media="VolumeDown" aria-label="Volum ned"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9z"/><path class="line" d="M16 12h5"/></svg></button>
-  <button data-btn="mute" data-media="Mute" aria-label="Demp lyd"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9z"/><path class="line" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
-  <button data-btn="volume_up" data-media="VolumeUp" aria-label="Volum opp"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9z"/><path class="line" d="M16 12h5M18.5 9.5v5"/></svg></button>
+  <button data-btn="previous" data-media="Previous" aria-label="Forrige" data-en="Previous"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM19 5v14L9 12z"/></svg></button>
+  <button data-btn="play_pause" data-media="PlayPause" aria-label="Spill/pause" data-en="Play/pause"><svg viewBox="0 0 24 24"><path id="play" d="M7 4v16l13-8z"/></svg></button>
+  <button data-btn="next" data-media="Next" aria-label="Neste" data-en="Next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM5 5v14l10-7z"/></svg></button>
+  <button data-btn="volume_down" data-media="VolumeDown" aria-label="Volum ned" data-en="Volume down"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9z"/><path class="line" d="M16 12h5"/></svg></button>
+  <button data-btn="mute" data-media="Mute" aria-label="Demp lyd" data-en="Mute"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9z"/><path class="line" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+  <button data-btn="volume_up" data-media="VolumeUp" aria-label="Volum opp" data-en="Volume up"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9z"/><path class="line" d="M16 12h5M18.5 9.5v5"/></svg></button>
 </div>
 <script>
+const en = window.espLang === 'en';
 const $ = id => document.getElementById(id);
 const time = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 let shown = '';
@@ -52,7 +53,7 @@ $('art').onerror = () => showArt(false);
 async function draw() {
   let m = null;
   try { m = await (await fetch('/api/media')).json(); } catch {}
-  $('title').textContent = m ? m.title || 'Ukjent tittel' : 'Ingenting spilles';
+  $('title').textContent = m ? m.title || (en ? 'Unknown title' : 'Ukjent tittel') : en ? 'Nothing playing' : 'Ingenting spilles';
   $('artist').textContent = m ? m.artist : '';
   const art = m && m.art || '';
   if (art !== shown) $('art').src = shown = art;

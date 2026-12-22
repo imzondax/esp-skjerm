@@ -16,6 +16,8 @@ use windows::{
     core::w,
 };
 
+use crate::lang::{english, tr, trf};
+
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// Asks for a zip file or a folder. None = the user cancelled. Blocks, so not for the UI thread.
@@ -26,7 +28,7 @@ pub fn pick(folder: bool) -> Result<Option<PathBuf>> {
         if folder {
             dialog.SetOptions(dialog.GetOptions()? | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM)?;
         } else {
-            dialog.SetFileTypes(&[COMDLG_FILTERSPEC { pszName: w!("Zip-fil"), pszSpec: w!("*.zip") }])?;
+            dialog.SetFileTypes(&[COMDLG_FILTERSPEC { pszName: if english() { w!("Zip file") } else { w!("Zip-fil") }, pszSpec: w!("*.zip") }])?;
         }
         if dialog.Show(None).is_err() {
             return Ok(None);
@@ -42,7 +44,7 @@ pub fn pick(folder: bool) -> Result<Option<PathBuf>> {
 pub fn import(source: &Path, plugins: &Path) -> Result<Vec<String>> {
     let work = plugins.join(".import"); // the dot keeps it from being shown as a page
     let _ = fs::remove_dir_all(&work); // left over if the program was stopped halfway
-    fs::create_dir(&work).context("kan ikke skrive i plugins-mappen")?;
+    fs::create_dir(&work).context(tr("kan ikke skrive i plugins-mappen", "cannot write to the plugins folder"))?;
     let result = import_with(source, plugins, &work);
     let _ = fs::remove_dir_all(&work);
     result
@@ -60,19 +62,19 @@ fn import_with(source: &Path, plugins: &Path, work: &Path) -> Result<Vec<String>
         // Comes with Windows 10 and 11, reads zip files, and refuses paths that lead out of the folder.
         let tar = PathBuf::from(std::env::var_os("SystemRoot").context("SystemRoot")?).join("System32").join("tar.exe");
         let out = Command::new(tar).arg("-xf").arg(source).arg("-C").arg(&unzipped).creation_flags(CREATE_NO_WINDOW).output()?;
-        ensure!(out.status.success(), "zip-filen kan ikke pakkes ut");
+        ensure!(out.status.success(), tr("zip-filen kan ikke pakkes ut", "the zip file cannot be unpacked"));
         find(&unzipped, title, 3, &mut found);
     }
-    ensure!(!found.is_empty(), "fant ingen mappe med index.html");
+    ensure!(!found.is_empty(), tr("fant ingen mappe med index.html", "found no folder with index.html"));
 
     let mut names: Vec<String> = Vec::new();
     for (_, title) in &found {
         // Names go straight into URLs.
         let name: String = title.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '-' }).collect();
         let name = name.trim_matches('-').to_owned();
-        ensure!(!name.is_empty(), "mappen «{title}» må ha et navn med a-z eller 0-9");
+        ensure!(!name.is_empty(), trf!("mappen «{title}» må ha et navn med a-z eller 0-9", "the folder “{title}” needs a name with a-z or 0-9"));
         if plugins.join(&name).exists() || names.iter().any(|n| n.eq_ignore_ascii_case(&name)) {
-            bail!("{name} finnes fra før. Slett den siden først, eller gi mappen et annet navn");
+            bail!(trf!("{name} finnes fra før. Slett den siden først, eller gi mappen et annet navn", "{name} already exists. Delete that page first, or give the folder another name"));
         }
         names.push(name);
     }
@@ -141,7 +143,7 @@ mod tests {
         // One name is taken: nothing is imported, and the page keeps what the user has changed.
         fs::write(plugins.join("61-b").join("index.html"), "mine").unwrap();
         fs::remove_dir_all(plugins.join("60-v-r-side")).unwrap();
-        assert!(import(&pack, &plugins).unwrap_err().to_string().contains("61-b finnes"));
+        assert!(import(&pack, &plugins).unwrap_err().to_string().contains("61-b"));
         assert_eq!(fs::read_to_string(plugins.join("61-b").join("index.html")).unwrap(), "mine");
         assert_eq!(fs::read_dir(&plugins).unwrap().count(), 2);
 

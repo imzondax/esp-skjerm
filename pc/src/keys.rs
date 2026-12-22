@@ -6,7 +6,10 @@ use std::{mem::size_of, sync::mpsc, thread, time::Duration};
 use anyhow::{Result, anyhow};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
-use crate::actions::{Action, Executor, MediaKey};
+use crate::{
+    actions::{Action, Executor, MediaKey},
+    lang::{tr, trf},
+};
 
 /// Games read the keyboard once per frame, so a key must stay down for a few frames.
 const HOLD: Duration = Duration::from_millis(50);
@@ -89,7 +92,7 @@ fn key(name: &str) -> Result<VIRTUAL_KEY, String> {
         return Ok(VIRTUAL_KEY(c.to_ascii_uppercase().into()));
     }
     Ok(match name {
-        "" => return Err("Skriv en tast, for eksempel ctrl+shift+m".into()),
+        "" => return Err(tr("Skriv en tast, for eksempel ctrl+shift+m", "Write a key, for example ctrl+shift+m").into()),
         "ctrl" => VK_CONTROL,
         "shift" => VK_SHIFT,
         "alt" => VK_MENU,
@@ -116,10 +119,10 @@ fn key(name: &str) -> Result<VIRTUAL_KEY, String> {
         _ => {
             // Punctuation and letters such as ø depend on the keyboard layout.
             let mut chars = name.encode_utf16();
-            let (Some(c), None) = (chars.next(), chars.next()) else { return Err(format!("Ukjent tast: {name}")) };
+            let (Some(c), None) = (chars.next(), chars.next()) else { return Err(trf!("Ukjent tast: {name}", "Unknown key: {name}")) };
             let found = unsafe { VkKeyScanW(c) };
             if !(0..0x100).contains(&found) {
-                return Err(format!("{name} er ikke en egen tast på dette tastaturet"));
+                return Err(trf!("{name} er ikke en egen tast på dette tastaturet", "{name} is not a key of its own on this keyboard"));
             }
             VIRTUAL_KEY(found as u16)
         }

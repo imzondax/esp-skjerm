@@ -12,7 +12,7 @@ The pages are drawn by a hidden Chrome or Edge. The USB cable is used when it is
 
 ## New page (plugin)
 See [PLUGINS.md](PLUGINS.md) for a guide with an example. Finished plugins are imported from a zip file or a folder under
-**Innstillinger** (Settings).
+**Settings**.
 
 Shortcuts are written as `ctrl+shift+m`, `f13`, `num7`, `pageup` or `numplus`. They go to the active window, so try them from the
 ESP32 and not with the mouse in the program. If the game runs as administrator, this program must too.
@@ -23,6 +23,7 @@ ESP32 and not with the mouse in the program. If the game runs as administrator, 
 - `pages.rs`: page folders, order and touch zones. `zones.js` reports where the buttons are.
 - `import.rs`: brings in plugins from a zip file or a folder.
 - `actions.rs`: actions, protection against double taps, and `Executor`. `keys.rs` presses keys on the PC.
+- `lang.rs`: Norwegian and English. `tr("norsk", "English")` picks one, and `trf!` does the same with values.
 - `autostart.rs`: start with Windows.
 - `config.rs`: settings, saved in `%APPDATA%\ESP-skjerm\config.json`.
 - `ui/`: the window (`sidebar`, `stage`, `inspector`, `statusbar`, `setup`, `settings`).

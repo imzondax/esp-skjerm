@@ -9,6 +9,7 @@ mod flash;
 mod gesture;
 mod import;
 mod keys;
+mod lang;
 mod pages;
 mod patch;
 mod protocol;
@@ -102,6 +103,7 @@ fn main() -> Result<()> {
     if let Some(host) = std::env::args().nth(1) {
         config.host = host;
     }
+    lang::set(config.language);
     let (input, input_rx) = mpsc::unbounded_channel();
     let hub: &'static Hub = Box::leak(Box::new(Hub {
         frame: watch::Sender::new(None),
@@ -135,7 +137,7 @@ fn main() -> Result<()> {
 async fn run(hub: &'static Hub, input: mpsc::UnboundedReceiver<Input>) -> Result<()> {
     let listener = tokio::net::TcpListener::bind(server::ADDR)
         .await
-        .with_context(|| format!("{} er opptatt. Kjører programmet allerede?", server::ADDR))?;
+        .with_context(|| lang::trf!("{} er opptatt. Kjører programmet allerede?", "{} is in use. Is the program already running?", server::ADDR))?;
     config::autosave(hub);
     services::start(hub);
     std::thread::spawn(move || serial::run(hub));

@@ -2,6 +2,9 @@
 // Optional default action: data-media="PlayPause", "Next", "Previous", "VolumeUp", "VolumeDown" or "Mute".
 // data-toggle: aria-pressed switches between true and false on each tap, for on/off buttons.
 // shortcut: this counts taps, it does not know the real state in a game; read the game's telemetry to fix that.
+// data-en="Text": shown instead of the element's text (or its aria-label) when the program is in English.
+// Scripts in the page can read espLang, which is "no" or "en".
+window.espLang ??= new URLSearchParams(location.search).get('lang') || 'no';
 (() => {
   let last = '';
   const report = () => {
@@ -33,6 +36,14 @@
   ['selectstart', 'dragstart'].forEach(type => addEventListener(type, e => e.preventDefault(), true));
   addEventListener('pointerdown', settle, true);
   addEventListener('pointerup', settle, true);
-  addEventListener('DOMContentLoaded', () => { document.documentElement.append(pixel); document.querySelectorAll('[data-toggle]').forEach(show); report(); settle(); });
+  const translate = () => {
+    if (espLang !== 'en') return;
+    document.documentElement.lang = 'en';
+    document.querySelectorAll('[data-en]').forEach(e => {
+      if (e.hasAttribute('aria-label')) e.setAttribute('aria-label', e.dataset.en);
+      else e.textContent = e.dataset.en;
+    });
+  };
+  addEventListener('DOMContentLoaded', () => { translate(); document.documentElement.append(pixel); document.querySelectorAll('[data-toggle]').forEach(show); report(); settle(); });
   setInterval(report, 250);
 })();

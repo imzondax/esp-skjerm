@@ -3,10 +3,8 @@
 A plugin is an ordinary web page of 320 × 240 pixels. The PC draws it, the ESP32 shows it and sends taps back.
 All you need is HTML, CSS and a little JavaScript. You do not have to build the program again.
 
-The program is in Norwegian, so its button names are given with a translation.
-
 ## Get started
-1. Press **Ny side** (New page) on the left in the program. It creates `plugins/90-ny-side-1/index.html` next to `esp-skjerm.exe`.
+1. Press **New page** on the left in the program. It creates `plugins/90-new-page-1/index.html` next to `esp-skjerm.exe`.
 2. Open the file in Notepad or VS Code.
 3. Change something and save. The display updates at once.
 4. Give the folder a name of its own, for example `60-coffee`. Only `a-z`, `A-Z`, `0-9`, `-` and `_` are allowed.
@@ -74,6 +72,13 @@ Save this as `plugins/60-coffee/index.html`. The page counts cups, shows the CPU
 - A long sideways drag (80 pixels) changes page. Avoid wide sliders.
 - Make buttons at least 44 × 44 pixels, so they are easy to hit.
 
+## Two languages
+The program can be in Norwegian or English. A plugin does not need to care, but it can follow along:
+- `<span data-en="Lights">Lys</span>` shows “Lights” when the program is in English. On an element with `aria-label`, it replaces
+  the label instead.
+- `window.espLang` is `'no'` or `'en'` in your script. The page loads again when the user changes language.
+- `/api/sports` uses the chosen language in `title` and `subtitle`.
+
 ## Data from the PC
 Read it with `fetch('/api/name')`. The answer is JSON.
 
@@ -102,7 +107,7 @@ Buttons with `data-btn` do nothing there, but the rest works as on the display.
 
 ## Share your plugin
 1. Right-click the folder and choose **Compress to ZIP file**.
-2. The other person opens **Innstillinger** (Settings) at the bottom left, presses **Velg zip-fil …** (Choose zip file) and picks it.
+2. The other person opens **Settings** at the bottom left, presses **Choose zip file …** and picks it.
 
 A zip file can hold several plugins, each in its own folder. If a name is already in use, nothing is imported and nothing is replaced.
 

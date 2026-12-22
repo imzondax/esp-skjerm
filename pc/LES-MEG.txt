@@ -32,6 +32,8 @@ eller start programmet på nytt for å få vinduet tilbake. Høyreklikk på ikon
 Sport: 50-sports viser neste kamp for Manchester United, UFC og Formel 1. 55-formel1 viser alle
 øktene; trykk på skjermen for neste løpshelg. "Oppdater nå" står til høyre i vinduet.
 
+Språk: velg norsk eller engelsk under "Innstillinger".
+
 Egne sider: trykk "Ny side", eller hent ferdige plugins under "Innstillinger" nede til venstre.
 PLUGINS.md forklarer hvordan du lager dine egne.
 Slett en side med søppelbøtta øverst til høyre. Den havner i papirkurven.

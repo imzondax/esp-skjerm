@@ -19,7 +19,7 @@ The USB cable is used when it is plugged in, otherwise WiFi.
 - Shows a live preview in the Windows program, and can keep running in the background.
 - Every page is a plain HTML file. [Make your own](pc/PLUGINS.md), or import one from a zip file.
 
-The program and its pages are in Norwegian.
+The program and its pages are in English and Norwegian. Change the language in the settings.
 
 ## Requirements
 - The **NiceMCU-32S-DEV 2.8" IPS** board (ESP32, ST7789 display, CST816D touch). Other boards do not work.
@@ -27,8 +27,8 @@ The program and its pages are in Norwegian.
 
 ## Get started
 1. Unpack the zip file and connect the board with USB.
-2. Start `esp-skjerm.exe` and press **Innstillinger** (Settings).
-3. Choose the COM port, add WiFi if you want it, and press **Skriv firmware** (Write firmware).
+2. Start `esp-skjerm.exe` and press **Settings**.
+3. Choose the COM port, add WiFi if you want it, and press **Write firmware**.
 
 Writing the firmware replaces the program on the board. ESP-skjerm is not signed, so Windows may warn about an unknown publisher.
 

@@ -14,6 +14,7 @@ use windows::{Win32::UI::Shell::*, core::PCWSTR};
 use crate::{
     actions::{Action, Binding, MediaKey},
     config::PageConfig,
+    lang::{english, tr, trf},
 };
 
 #[derive(Clone, PartialEq, Deserialize)]
@@ -53,6 +54,16 @@ pub fn dir() -> PathBuf {
     exe.ancestors().skip(1).map(|dir| dir.join("plugins")).find(|p| p.is_dir()).unwrap_or_else(|| "plugins".into())
 }
 
+/// The name to show. Our own pages have Norwegian folder names.
+pub fn title(id: &str) -> &str {
+    match id {
+        "10-klokke" if english() => "10-clock",
+        "50-apper" if english() => "50-apps",
+        "55-formel1" if english() => "55-formula",
+        _ => id,
+    }
+}
+
 /// Adds settings for new folders. Returns whether anything changed.
 pub fn merge(configs: &mut Vec<PageConfig>, found: &[String]) -> bool {
     let before = configs.len();
@@ -76,9 +87,9 @@ pub fn step(configs: &[PageConfig], found: &[String], active: &str, dir: isize) 
 /// Creates a folder from the template and returns its name.
 pub fn create() -> Result<String> {
     let dir = dir();
-    let name = (1..100).map(|n| format!("90-ny-side-{n}")).find(|n| !dir.join(n).exists()).context("for mange nye sider")?;
+    let name = (1..100).map(|n| trf!("90-ny-side-{n}", "90-new-page-{n}")).find(|n| !dir.join(n).exists()).context(tr("for mange nye sider", "too many new pages"))?;
     fs::create_dir(dir.join(&name))?;
-    fs::write(dir.join(&name).join("index.html"), include_str!("template.html"))?;
+    fs::write(dir.join(&name).join("index.html"), if english() { include_str!("template.en.html") } else { include_str!("template.html") })?;
     Ok(name)
 }
 
@@ -92,7 +103,7 @@ pub fn delete(id: &str) -> Result<()> {
         SHFILEOPSTRUCTW { wFunc: FO_DELETE, pFrom: PCWSTR(from.as_ptr()), fFlags: flags.0 as u16, ..Default::default() };
     let code = unsafe { SHFileOperationW(&mut job) };
     if code != 0 || path.exists() {
-        bail!("Windows svarte med kode {code}");
+        bail!(trf!("Windows svarte med kode {code}", "Windows answered with code {code}"));
     }
     Ok(())
 }
@@ -103,7 +114,7 @@ pub type Scan = (Vec<String>, Vec<(PathBuf, SystemTime)>);
 pub fn scan(dir: &Path) -> Result<Scan> {
     let mut names = Vec::new();
     let mut files = Vec::new();
-    for entry in fs::read_dir(dir).with_context(|| format!("finner ikke mappen {}", dir.display()))? {
+    for entry in fs::read_dir(dir).with_context(|| trf!("finner ikke mappen {}", "cannot find the folder {}", dir.display()))? {
         let entry = entry?;
         let name = entry.file_name().to_string_lossy().into_owned();
         // Names go straight into URLs.
@@ -114,7 +125,7 @@ pub fn scan(dir: &Path) -> Result<Scan> {
         stamps(&entry.path(), &mut files)?;
     }
     if names.is_empty() {
-        bail!("ingen plugins i {}", dir.display());
+        bail!(trf!("ingen plugins i {}", "no plugins in {}", dir.display()));
     }
     names.sort();
     files.sort();

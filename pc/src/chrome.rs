@@ -25,6 +25,7 @@ use crate::{
     patch::{Frame, Shot},
     pages::{self, Zone, Zones},
     server,
+    lang::{self, tr, trf},
 };
 
 struct Page {
@@ -46,9 +47,9 @@ impl Page {
 
     async fn recv(&mut self) -> Result<Value> {
         loop {
-            match self.ws.next().await.context("Chrome ble lukket")?? {
+            match self.ws.next().await.context(tr("Chrome ble lukket", "Chrome was closed"))?? {
                 Message::Text(t) => return Ok(serde_json::from_str(&t)?),
-                Message::Close(_) => bail!("Chrome ble lukket"),
+                Message::Close(_) => bail!(tr("Chrome ble lukket", "Chrome was closed")),
                 _ => {}
             }
         }
@@ -73,7 +74,8 @@ impl Page {
             s.active = id.to_owned();
             s.zones.clear(); // zones.js in the new page reports its own
         });
-        let url = format!("http://{}/plugins/{id}/", server::ADDR);
+        let lang = if lang::english() { "en" } else { "no" };
+        let url = format!("http://{}/plugins/{id}/?lang={lang}", server::ADDR); // read by zones.js
         self.send("Page.navigate", json!({"url": url})).await?;
         Ok(Turning { dir, image: None, zones: None, until: Instant::now() + Duration::from_secs(2) })
     }
@@ -112,6 +114,7 @@ const SLIDE: Duration = Duration::from_millis(500);
 
 pub async fn run(hub: &Hub, mut input: UnboundedReceiver<Input>, mut executor: Box<dyn Executor>) -> Result<()> {
     let mut scan = pages::scan(&pages::dir())?;
+    let mut english = lang::english();
     let publish = |found: &[String]| {
         hub.status.send_modify(|s| s.found = found.to_vec());
         hub.config.send_if_modified(|c| pages::merge(&mut c.pages, found));
@@ -163,7 +166,7 @@ pub async fn run(hub: &Hub, mut input: UnboundedReceiver<Input>, mut executor: B
                             }
                         }
                         Ok(_) => {}
-                        Err(e) => hub.log(format!("Feil i knappene på {active}: {e}")),
+                        Err(e) => hub.log(trf!("Feil i knappene på {active}: {e}", "Error in the buttons on {active}: {e}")),
                     }
                 } else if !msg["error"].is_null() {
                     hub.log(format!("Chrome: {}", msg["error"]));
@@ -228,6 +231,9 @@ pub async fn run(hub: &Hub, mut input: UnboundedReceiver<Input>, mut executor: B
                     publish(&scan.0);
                     let active = hub.status.borrow().active.clone();
                     go = Some(if scan.0.contains(&active) { (active, 0) } else { (first(), 1) });
+                } else if english != lang::english() {
+                    english = !english;
+                    go = Some((hub.status.borrow().active.clone(), 0));
                 } else {
                     let (config, status) = (hub.config.borrow(), hub.status.borrow());
                     let seconds = config.pages.iter().find(|p| p.id == status.active).map_or(15, |p| p.seconds);
@@ -262,11 +268,11 @@ fn fire(hub: &Hub, guard: &mut Guard, executor: &mut dyn Executor, zone: &Zone, 
     let page = hub.status.borrow().active.clone();
     let binding = binding(hub, zone);
     let (counted, result) = match guard.check(&page, &zone.btn, &binding, down, Instant::now()) {
-        Err(why) => (false, format!("ignorert, {why}")),
-        Ok(()) if binding.action == Action::None => (true, "ingen handling valgt".into()),
+        Err(why) => (false, trf!("ignorert, {why}", "ignored, {why}")),
+        Ok(()) if binding.action == Action::None => (true, tr("ingen handling valgt", "no action chosen").into()),
         Ok(()) => match executor.run(&binding.action) {
             Ok(()) => (true, format!("{:?}", binding.action)),
-            Err(e) => (false, format!("feilet: {e}")),
+            Err(e) => (false, trf!("feilet: {e}", "failed: {e}")),
         },
     };
     hub.log(format!("{page} / {}: {result}", zone.btn));
@@ -286,7 +292,7 @@ fn find_browser() -> Result<PathBuf> {
     .iter()
     .map(PathBuf::from)
     .find(|p| p.is_file())
-    .context("fant ikke Chrome eller Edge; sett miljøvariabelen CHROME til programfilen")
+    .context(tr("fant ikke Chrome eller Edge; sett miljøvariabelen CHROME til programfilen", "did not find Chrome or Edge; set the environment variable CHROME to the program file"))
 }
 
 /// If we were killed, our Chrome is still running and holds the profile, so a new one can't start.
@@ -323,9 +329,9 @@ async fn launch() -> Result<(Child, Page)> {
                 return Ok(url.trim().to_owned());
             }
         }
-        bail!("Chrome startet ikke. Henger en gammel Chrome igjen fra forrige kjøring?")
+        bail!(tr("Chrome startet ikke. Henger en gammel Chrome igjen fra forrige kjøring?", "Chrome did not start. Is an old Chrome left over from last time?"))
     };
-    let url = tokio::time::timeout(Duration::from_secs(20), find_url).await.context("Chrome svarte ikke")??;
+    let url = tokio::time::timeout(Duration::from_secs(20), find_url).await.context(tr("Chrome svarte ikke", "Chrome did not answer"))??;
     // Chrome blocks or fails on a full or closed stderr pipe, so keep draining it.
     tokio::spawn(async move { while let Ok(Some(_)) = log.next_line().await {} });
 

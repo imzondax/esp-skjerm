@@ -11,10 +11,11 @@
   .bar { height: 12px; border-radius: 6px; background: #262b4a; overflow: hidden; }
   .bar div { height: 100%; width: 0; border-radius: 6px; background: linear-gradient(90deg, #3b9dff, #8f55fa); }
 </style>
-<div><div class="row"><span>Prosessor</span><b id="cpu">–</b></div><div class="bar"><div id="cpubar"></div></div></div>
-<div><div class="row"><span>Minne</span><b id="ram">–</b></div><div class="bar"><div id="rambar"></div></div></div>
+<div><div class="row"><span data-en="Processor">Prosessor</span><b id="cpu">–</b></div><div class="bar"><div id="cpubar"></div></div></div>
+<div><div class="row"><span data-en="Memory">Minne</span><b id="ram">–</b></div><div class="bar"><div id="rambar"></div></div></div>
 <script>
-const $ = id => document.getElementById(id), gb = n => (n / 2 ** 30).toFixed(1).replace('.', ',');
+const en = window.espLang === 'en', $ = id => document.getElementById(id);
+const gb = n => (n / 2 ** 30).toFixed(1).replace('.', en ? '.' : ',');
 function bar(id, percent) {
   $(id).style.width = `${percent}%`;
   $(id).style.background = percent >= 85 ? '#ff6b5e' : percent >= 60 ? '#ffb340' : '';
@@ -26,7 +27,7 @@ async function draw() {
     bar('cpubar', d.cpu);
     $('ram').innerHTML = `${gb(d.ram_used)} <small>/ ${gb(d.ram_total)} GB</small>`;
     bar('rambar', 100 * d.ram_used / d.ram_total);
-  } catch { $('cpu').textContent = $('ram').textContent = 'Ingen data'; }
+  } catch { $('cpu').textContent = $('ram').textContent = en ? 'No data' : 'Ingen data'; }
 }
 draw(); setInterval(draw, 1000);
 </script>

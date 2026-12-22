@@ -7,6 +7,8 @@ use super::{
     theme::{Icon, bold},
 };
 
+use crate::lang::tr;
+
 impl App {
     pub fn titlebar(&mut self, ui: &mut egui::Ui) {
         let maximized = ui.input(|i| i.viewport().maximized.unwrap_or(false));
@@ -26,11 +28,11 @@ impl App {
                     let button = egui::Button::image(self.art.icon(icon, 18.0).alt_text(name)).frame_when_inactive(false);
                     ui.add(button.min_size(egui::vec2(42.0, 32.0))).on_hover_text(name).clicked()
                 };
-                let command = if button(Icon::Close, "Lukk") {
+                let command = if button(Icon::Close, tr("Lukk", "Close")) {
                     ViewportCommand::Close
-                } else if button(Icon::Maximize, if maximized { "Gjenopprett" } else { "Maksimer" }) {
+                } else if button(Icon::Maximize, if maximized { tr("Gjenopprett", "Restore") } else { tr("Maksimer", "Maximize") }) {
                     ViewportCommand::Maximized(!maximized)
-                } else if button(Icon::Minimize, "Minimer") {
+                } else if button(Icon::Minimize, tr("Minimer", "Minimize")) {
                     ViewportCommand::Minimized(true)
                 } else {
                     return;

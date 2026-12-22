@@ -13,6 +13,8 @@ use super::{
     theme::{Icon, bold},
 };
 
+use crate::lang::tr;
+
 pub enum Command {
     Show,
     Pause,
@@ -21,14 +23,19 @@ pub enum Command {
 
 pub struct Tray {
     _icon: TrayIcon, // removed from the taskbar on drop
+    items: [MenuItem; 3],
     commands: mpsc::Receiver<Command>,
+}
+
+fn texts() -> [&'static str; 3] {
+    [tr("Vis vinduet", "Show the window"), tr("Pause/fortsett sidebytte", "Pause/resume page changes"), tr("Avslutt", "Quit")]
 }
 
 impl Tray {
     pub fn new(ctx: &egui::Context, logo: egui::IconData) -> anyhow::Result<Self> {
-        let item = |text| MenuItem::new(text, true, None);
-        let (show, pause, quit) = (item("Vis vinduet"), item("Pause/fortsett sidebytte"), item("Avslutt"));
-        let menu = Menu::with_items(&[&show, &pause, &quit])?;
+        let items = texts().map(|text| MenuItem::new(text, true, None));
+        let [show, pause, quit] = &items;
+        let menu = Menu::with_items(&[show, pause, quit])?;
         let icon = TrayIconBuilder::new()
             .with_tooltip("ESP-skjerm")
             .with_icon(tray_icon::Icon::from_rgba(logo.rgba, logo.width, logo.height)?)
@@ -58,7 +65,11 @@ impl Tray {
                 send(Command::Show);
             }
         }));
-        Ok(Self { _icon: icon, commands })
+        Ok(Self { _icon: icon, items, commands })
+    }
+
+    pub fn translate(&self) {
+        self.items.iter().zip(texts()).for_each(|(item, text)| item.set_text(text));
     }
 }
 
@@ -102,19 +113,19 @@ impl App {
     fn close_choices(&mut self, ui: &mut egui::Ui) {
         let art = self.art;
         ui.set_width(400.0);
-        ui.label(bold("Kjøre videre i bakgrunnen?", 17.0));
-        ui.label("ESP-en virker da som før. Du finner programmet igjen som et ikon nede til høyre, ved klokka.");
+        ui.label(bold(tr("Kjøre videre i bakgrunnen?", "Keep running in the background?"), 17.0));
+        ui.label(tr("ESP-en virker da som før. Du finner programmet igjen som et ikon nede til høyre, ved klokka.", "The ESP32 then works as before. You find the program again as an icon at the bottom right, by the clock."));
         ui.add_space(8.0);
         ui.horizontal(|ui| {
-            if art.primary(ui, Icon::Down, "Kjør i bakgrunnen").clicked() {
+            if art.primary(ui, Icon::Down, tr("Kjør i bakgrunnen", "Run in the background")).clicked() {
                 ui.ctx().send_viewport_cmd(ViewportCommand::Visible(false));
                 ui.close();
             }
-            if ui.add(art.button(Icon::Close, "Avslutt")).clicked() {
+            if ui.add(art.button(Icon::Close, tr("Avslutt", "Quit"))).clicked() {
                 self.quit = true;
                 ui.ctx().send_viewport_cmd(ViewportCommand::Close);
             }
-            if ui.button("Avbryt").clicked() {
+            if ui.button(tr("Avbryt", "Cancel")).clicked() {
                 ui.close();
             }
         });

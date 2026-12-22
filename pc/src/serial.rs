@@ -13,6 +13,7 @@ use crate::{
     Hub, Input, flash,
     patch::Painter,
     protocol::{self, BAUD, Event, MAX_FRAME},
+    lang::trf,
 };
 
 pub fn run(hub: &Hub) {
@@ -36,7 +37,7 @@ pub fn run(hub: &Hub) {
                 hub.status.send_modify(|s| s.usb = false);
                 match answered {
                     Ok(false) => silent.push(port.name.clone()),
-                    _ if was_up => hub.log(format!("USB: frakoblet {}", port.name)),
+                    _ if was_up => hub.log(trf!("USB: frakoblet {}", "USB: disconnected {}", port.name)),
                     _ => {}
                 }
             }
@@ -79,7 +80,7 @@ fn session(hub: &Hub, name: &str) -> Result<bool> {
                 if !up {
                     up = true;
                     hub.status.send_modify(|s| s.usb = true);
-                    hub.log(format!("USB: koblet til {name}"));
+                    hub.log(trf!("USB: koblet til {name}", "USB: connected to {name}"));
                 }
                 match event {
                     Event::Drawn => {

@@ -19,6 +19,7 @@ use crate::{
     patch::{self, Frame},
     protocol::{self, Event, MAX_FRAME, PORT},
     serial::set_old_firmware,
+    lang::{tr, trf},
 };
 
 pub async fn run(hub: &Hub) {
@@ -26,9 +27,9 @@ pub async fn run(hub: &Hub) {
         let host = hub.config.borrow().host.clone();
         if let Ok(Ok(stream)) = timeout(Duration::from_secs(5), TcpStream::connect((host.as_str(), PORT))).await {
             hub.status.send_modify(|s| s.wifi = true);
-            hub.log(format!("WiFi: koblet til {host}"));
+            hub.log(trf!("WiFi: koblet til {host}", "WiFi: connected to {host}"));
             if let Err(e) = session(hub, stream).await {
-                hub.log(format!("WiFi: frakoblet ({e})"));
+                hub.log(trf!("WiFi: frakoblet ({e})", "WiFi: disconnected ({e})"));
             }
             hub.status.send_modify(|s| s.wifi = false);
         }
@@ -53,7 +54,7 @@ async fn read(hub: &Hub, mut rx: OwnedReadHalf, drawn: &Notify, version_ok: &Not
     loop {
         // The ESP32 sends a heartbeat every second.
         timeout(Duration::from_secs(8), rx.read_exact(&mut m)).await??;
-        match protocol::parse_wifi(m).context("ukjent melding")? {
+        match protocol::parse_wifi(m).context(tr("ukjent melding", "unknown message"))? {
             Event::Drawn => {
                 hub.drawn.fetch_add(1, Ordering::Relaxed);
                 drawn.notify_one();

@@ -28,6 +28,7 @@ logo.textContent = 'F1';
 img.onload = () => logo.replaceChildren(img);
 img.src = '../50-sports/Formula1.png';
 
+const en = window.espLang === 'en', locale = en ? 'en-GB' : 'nb-NO';
 const DAY = 864e5, midnight = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 let data = { events: [] }, at = 0, last = '';
 
@@ -55,17 +56,18 @@ function draw() {
   const head = add(document.body, 'header', '', '');
   head.append(logo);
   const name = add(head, 'div', 'name', ''), weekend = list[at % list.length];
-  if (!weekend) return add(name, 'div', 'title', data.fetched ? 'Ingenting planlagt' : 'Henter …');
+  if (!weekend) return add(name, 'div', 'title', data.fetched ? (en ? 'Nothing planned' : 'Ingenting planlagt') : en ? 'Loading …' : 'Henter …');
   const days = Math.round((midnight(weekend[0].start) - midnight(now)) / DAY);
-  const wait = weekend[0].start <= now ? 'pågår nå' : days === 0 ? 'i dag' : days === 1 ? 'i morgen' : `om ${days} dager`;
+  const wait = weekend[0].start <= now ? (en ? 'on now' : 'pågår nå') : days === 0 ? (en ? 'today' : 'i dag')
+    : days === 1 ? (en ? 'tomorrow' : 'i morgen') : en ? `in ${days} days` : `om ${days} dager`;
   add(name, 'div', 'title', weekend[0].title);
   add(name, 'div', 'sub', `${weekend[0].venue} · ${wait}`);
   if (list.length > 1) add(head, 'div', 'more', '›');
   weekend.forEach((e, i) => {
     const row = add(document.body, 'div', i || at % list.length ? 'row' : 'row next', '');
     add(row, 'b', '', e.subtitle);
-    add(row, 'span', '', e.start.toLocaleDateString('nb-NO', { weekday: 'short', day: 'numeric', month: 'short' }));
-    add(row, 'span', '', e.start.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' }));
+    add(row, 'span', '', e.start.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' }));
+    add(row, 'span', '', e.start.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }));
   });
 }
 

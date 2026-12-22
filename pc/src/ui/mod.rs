@@ -18,7 +18,7 @@ use std::{
 use eframe::egui;
 use tokio::sync::watch;
 
-use crate::{HEIGHT, Hub, Status, WIDTH, autostart, config::Config, flash, patch::Shot};
+use crate::{HEIGHT, Hub, Status, WIDTH, autostart, config::Config, flash, patch::Shot, lang::{self, trf}};
 
 pub struct App {
     hub: &'static Hub,
@@ -80,7 +80,7 @@ pub fn run(hub: &'static Hub, rt: &tokio::runtime::Runtime) -> eframe::Result {
         });
         let black = egui::ColorImage::filled([WIDTH as usize, HEIGHT as usize], egui::Color32::BLACK);
         let tray = tray::Tray::new(&cc.egui_ctx, icon.clone())
-            .inspect_err(|e| hub.log(format!("Fikk ikke laget ikon ved klokka: {e}")))
+            .inspect_err(|e| hub.log(trf!("Fikk ikke laget ikon ved klokka: {e}", "Could not make the icon by the clock: {e}")))
             .ok();
         let mut frames = hub.frame.subscribe();
         frames.mark_changed();
@@ -147,6 +147,10 @@ impl eframe::App for App {
             self.delete_question(ui.ctx(), &id);
         }
 
+        if self.config.language != self.hub.config.borrow().language {
+            lang::set(self.config.language);
+            self.tray.iter().for_each(tray::Tray::translate);
+        }
         self.hub.config.send_if_modified(|config| {
             let changed = *config != self.config;
             if changed {

@@ -6,7 +6,7 @@ use super::{
     App,
     theme::{self, Icon},
 };
-use crate::{flash, protocol::BAUD};
+use crate::{flash, protocol::BAUD, lang::{tr, trf}};
 
 impl App {
     pub fn statusbar(&mut self, ui: &mut egui::Ui) {
@@ -15,13 +15,13 @@ impl App {
             let (color, text) = match (self.status.usb, self.status.wifi) {
                 (true, _) => (theme::GOOD, "USB"),
                 (_, true) => (theme::GOOD, "WiFi"),
-                _ => (theme::BAD, "Ikke tilkoblet"),
+                _ => (theme::BAD, tr("Ikke tilkoblet", "Not connected")),
             };
             let (dot, _) = ui.allocate_exact_size(egui::Vec2::splat(12.0), egui::Sense::hover());
             ui.painter().circle_filled(dot.center(), 5.5, color);
             ui.label(text);
 
-            let auto = "Finn kortet selv";
+            let auto = tr("Finn kortet selv", "Find the board");
             let selected = self.config.port.clone();
             let menu = egui::ComboBox::from_id_salt("port").icon(theme::chevron).width(130.0).selected_text(selected.as_deref().unwrap_or(auto));
             let menu = menu.show_ui(ui, |ui| {
@@ -38,18 +38,18 @@ impl App {
             ui.add_space(6.0);
             ui.add(self.art.icon(Icon::Globe, 22.0));
             let host = egui::TextEdit::singleline(&mut self.config.host).desired_width(120.0);
-            reconnect |= ui.add(host).on_hover_text("WiFi-adresse, brukes uten kabel").lost_focus();
-            if ui.add(self.art.button(Icon::Refresh, "Koble til på nytt")).clicked() {
+            reconnect |= ui.add(host).on_hover_text(tr("WiFi-adresse, brukes uten kabel", "WiFi address, used without a cable")).lost_focus();
+            if ui.add(self.art.button(Icon::Refresh, tr("Koble til på nytt", "Reconnect"))).clicked() {
                 reconnect = true;
             }
             let speed = if self.status.usb { format!("{} Mbaud · ", BAUD / 1_000_000) } else { String::new() };
-            ui.label(RichText::new(format!("{speed}{} bilder/s", self.fps.1)).color(theme::MUTED));
+            ui.label(RichText::new(trf!("{speed}{} bilder/s", "{speed}{} frames/s", self.fps.1)).color(theme::MUTED));
             if !self.status.last_touch.is_empty() {
-                ui.label(RichText::new(format!("Trykk: {}", self.status.last_touch)).color(theme::MUTED));
+                ui.label(RichText::new(trf!("Trykk: {}", "Tap: {}", self.status.last_touch)).color(theme::MUTED));
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add(egui::Slider::new(&mut self.config.brightness, 5..=100).suffix(" %"));
-                ui.add(self.art.icon(Icon::Sun, 24.0).alt_text("Lysstyrke")).on_hover_text("Lysstyrke");
+                ui.add(self.art.icon(Icon::Sun, 24.0).alt_text(tr("Lysstyrke", "Brightness"))).on_hover_text(tr("Lysstyrke", "Brightness"));
             });
         });
         if reconnect {

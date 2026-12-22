@@ -16,7 +16,7 @@ use espflash::{
 };
 use serialport::{SerialPortType, UsbPortInfo};
 
-use crate::{Hub, protocol::BAUD};
+use crate::{Hub, protocol::BAUD, lang::{tr, trf}};
 
 /// The gap at 0x9000 is NVS (saved settings), which must survive an update.
 const IMAGES: [(u32, &[u8]); 4] = [
@@ -65,13 +65,13 @@ pub fn usb_ports() -> Vec<UsbPort> {
 /// The line the firmware expects, or what is wrong with the input.
 pub fn wifi_line(ssid: &str, password: &str) -> Result<String, &'static str> {
     if ssid.is_empty() || ssid.len() > 32 {
-        return Err("WiFi-navnet må ha 1-32 tegn.");
+        return Err(tr("WiFi-navnet må ha 1-32 tegn.", "The WiFi name must have 1-32 characters."));
     }
     if !password.is_empty() && !(8..=63).contains(&password.len()) {
-        return Err("WiFi-passordet må ha 8-63 tegn (tomt for åpent nett).");
+        return Err(tr("WiFi-passordet må ha 8-63 tegn (tomt for åpent nett).", "The WiFi password must have 8-63 characters (empty for an open network)."));
     }
     if ssid.chars().chain(password.chars()).any(char::is_control) {
-        return Err("WiFi-navn og passord kan ikke ha tabulator eller linjeskift.");
+        return Err(tr("WiFi-navn og passord kan ikke ha tabulator eller linjeskift.", "The WiFi name and password cannot have tabs or line breaks."));
     }
     Ok(format!("WIFI\t{ssid}\t{password}\n"))
 }
@@ -80,7 +80,7 @@ pub fn start(hub: &'static Hub, port: UsbPort, write_firmware: bool, wifi: Optio
     let show = |text: String, part, busy| {
         hub.setup.send_replace(Progress { text, part, busy });
     };
-    show(format!("Kobler til {} …", port.name), None, true);
+    show(trf!("Kobler til {} …", "Connecting to {} …", port.name), None, true);
     thread::spawn(move || {
         let _port = hub.serial.lock().unwrap(); // the USB link lets go when it sees `busy`
         let run = || -> Result<String> {
@@ -89,14 +89,14 @@ pub fn start(hub: &'static Hub, port: UsbPort, write_firmware: bool, wifi: Optio
             }
             match &wifi {
                 Some(line) => {
-                    show("Lagrer WiFi på ESP-en …".into(), None, true);
+                    show(tr("Lagrer WiFi på ESP-en …", "Saving WiFi on the ESP32 …").into(), None, true);
                     let address = send_wifi(&port, line)?;
-                    Ok(format!("Ferdig! ESP-en er på WiFi ({address})."))
+                    Ok(trf!("Ferdig! ESP-en er på WiFi ({address}).", "Done! The ESP32 is on WiFi ({address})."))
                 }
-                None => Ok("Ferdig! Firmwaren er skrevet.".into()),
+                None => Ok(tr("Ferdig! Firmwaren er skrevet.", "Done! The firmware is written.").into()),
             }
         };
-        let text = run().unwrap_or_else(|e| format!("Feil: {e:#}"));
+        let text = run().unwrap_or_else(|e| trf!("Feil: {e:#}", "Error: {e:#}"));
         show(text, None, false);
     });
 }
@@ -105,7 +105,7 @@ fn write(hub: &'static Hub, port: &UsbPort) -> Result<()> {
     let serial = serialport::new(&port.name, 115_200)
         .timeout(Duration::from_secs(3))
         .open_native()
-        .with_context(|| format!("får ikke åpnet {}. Er den i bruk av et annet program?", port.name))?;
+        .with_context(|| trf!("får ikke åpnet {}. Er den i bruk av et annet program?", "cannot open {}. Is another program using it?", port.name))?;
     let connection = Connection::new(
         serial,
         port.info.clone(),
@@ -115,11 +115,11 @@ fn write(hub: &'static Hub, port: &UsbPort) -> Result<()> {
     );
     // Verifies what it wrote, and skips parts that are already identical.
     let mut flasher = Flasher::connect(connection, true, true, true, Some(Chip::Esp32), Some(460_800))
-        .map_err(|e| anyhow!("fant ingen ESP32 på {}: {e}", port.name))?;
+        .map_err(|e| anyhow!(trf!("fant ingen ESP32 på {}: {e}", "found no ESP32 on {}: {e}", port.name)))?;
     let segments = IMAGES.map(|(addr, data)| Segment { addr, data: Cow::Borrowed(data) });
     let mut bar = Bar { hub, total: 1 };
-    flasher.write_bins_to_flash(&segments, &mut bar).map_err(|e| anyhow!("skrivingen feilet: {e}"))?;
-    flasher.connection().reset().map_err(|e| anyhow!("fikk ikke startet ESP-en på nytt: {e}"))
+    flasher.write_bins_to_flash(&segments, &mut bar).map_err(|e| anyhow!(trf!("skrivingen feilet: {e}", "writing failed: {e}")))?;
+    flasher.connection().reset().map_err(|e| anyhow!(trf!("fikk ikke startet ESP-en på nytt: {e}", "could not restart the ESP32: {e}")))
 }
 
 struct Bar {
@@ -133,7 +133,7 @@ impl ProgressCallbacks for Bar {
     }
     fn update(&mut self, current: usize) {
         let part = Some(current as f32 / self.total as f32);
-        let text = "Skriver firmware. Ikke trekk ut kabelen …".into();
+        let text = tr("Skriver firmware. Ikke trekk ut kabelen …", "Writing firmware. Do not unplug the cable …").into();
         self.hub.setup.send_replace(Progress { text, part, busy: true });
     }
     fn verifying(&mut self) {}
@@ -147,7 +147,7 @@ fn send_wifi(port: &UsbPort, line: &str) -> Result<String> {
         .timeout(Duration::from_secs(1))
         .dtr_on_open(false)
         .open()
-        .with_context(|| format!("får ikke åpnet {}", port.name))?;
+        .with_context(|| trf!("får ikke åpnet {}", "cannot open {}", port.name))?;
     serial.write_request_to_send(false)?;
 
     let mut log = String::new();
@@ -171,13 +171,13 @@ fn send_wifi(port: &UsbPort, line: &str) -> Result<String> {
         }
         let log = read(&mut serial)?;
         if log.contains("[setup] failed") {
-            bail!("ESP-en fikk ikke lagret WiFi");
+            bail!(tr("ESP-en fikk ikke lagret WiFi", "The ESP32 could not save the WiFi login"));
         }
         if let Some(i) = log.find("[setup] saved") {
             break i;
         }
         if start.elapsed() > Duration::from_secs(15) {
-            bail!("ESP-en svarer ikke. Skriv firmware først.");
+            bail!(tr("ESP-en svarer ikke. Skriv firmware først.", "The ESP32 does not answer. Write the firmware first."));
         }
     };
     let start = Instant::now();
@@ -186,7 +186,7 @@ fn send_wifi(port: &UsbPort, line: &str) -> Result<String> {
             return Ok(address);
         }
     }
-    bail!("WiFi er lagret, men ESP-en får ikke koblet til. Sjekk navn og passord, og at nettet er 2,4 GHz.")
+    bail!(tr("WiFi er lagret, men ESP-en får ikke koblet til. Sjekk navn og passord, og at nettet er 2,4 GHz.", "WiFi is saved, but the ESP32 cannot connect. Check the name and password, and that the network is 2.4 GHz."))
 }
 
 /// Finds the IP in "[wifi] up, 192.168.1.5:7777".

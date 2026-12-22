@@ -8,6 +8,8 @@ use std::{
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 
+use crate::lang::tr;
+
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum MediaKey {
     PlayPause,
@@ -57,11 +59,11 @@ pub struct Guard {
 impl Guard {
     pub fn check(&mut self, page: &str, btn: &str, b: &Binding, down: Instant, up: Instant) -> Result<(), &'static str> {
         if up - down < Duration::from_millis(b.hold_ms.into()) {
-            return Err("må holdes lenger");
+            return Err(tr("må holdes lenger", "must be held longer"));
         }
         let key = (page.to_owned(), btn.to_owned());
         if self.last.get(&key).is_some_and(|t| up - *t < Duration::from_millis(b.cooldown_ms.into())) {
-            return Err("for tett på forrige");
+            return Err(tr("for tett på forrige", "too soon after the last one"));
         }
         self.last.insert(key, up);
         Ok(())

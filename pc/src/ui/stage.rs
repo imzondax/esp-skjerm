@@ -8,7 +8,7 @@ use super::{
 };
 use std::time::Duration;
 
-use crate::{HEIGHT, Input, Phase, WIDTH, pages};
+use crate::{HEIGHT, Input, Phase, WIDTH, pages, lang::tr};
 
 impl App {
     pub fn stage(&mut self, ui: &mut egui::Ui) {
@@ -16,7 +16,7 @@ impl App {
             ui.colored_label(theme::BAD, error);
         }
         if self.status.old_firmware {
-            let text = "Kortet har en annen utgave av firmwaren. Trykk «Innstillinger», og så «Skriv firmware».";
+            let text = tr("Kortet har en annen utgave av firmwaren. Trykk «Innstillinger», og så «Skriv firmware».", "The board has another version of the firmware. Press “Settings”, then “Write firmware”.");
             ui.colored_label(theme::BAD, text);
         }
         let room = ui.available_size() - egui::vec2(0.0, 86.0);
@@ -70,12 +70,12 @@ impl App {
             let on = |button: egui::Button<'static>, on: bool| {
                 if on { button.stroke(Stroke::new(1.5, theme::ACCENT)) } else { button }
             };
-            if art.primary(ui, Icon::Previous, "Forrige").clicked() {
+            if art.primary(ui, Icon::Previous, tr("Forrige", "Previous")).clicked() {
                 step(-1);
             }
             let playing = self.config.playing;
             let (icon, text) = if playing { (Icon::Pause, "Pause") } else { (Icon::Play, "Auto") };
-            if ui.add(on(art.button(icon, text), playing)).on_hover_text(if playing { "Bli på denne siden" } else { "Bytt side automatisk" }).clicked() {
+            if ui.add(on(art.button(icon, text), playing)).on_hover_text(if playing { tr("Bli på denne siden", "Stay on this page") } else { tr("Bytt side automatisk", "Change page automatically") }).clicked() {
                 self.config.playing = !playing;
             }
             // Shows how long is left before the next page slides in.
@@ -89,17 +89,17 @@ impl App {
                 }
                 _ => 0.0,
             };
-            if art.filling(ui, Icon::Next, "Neste", part).clicked() {
+            if art.filling(ui, Icon::Next, tr("Neste", "Next"), part).clicked() {
                 step(1);
             }
             // The text changes too, because hovering looks like being selected.
             let pinned = self.status.pinned;
-            let pin = ui.add(on(art.button(Icon::Pin, if pinned { "Låst" } else { "Lås siden" }), pinned));
-            if pin.on_hover_text("Stopper rotasjon og sveip. Knappene reagerer straks du tar på dem.").clicked() {
+            let pin = ui.add(on(art.button(Icon::Pin, if pinned { tr("Låst", "Locked") } else { tr("Lås siden", "Lock page") }), pinned));
+            if pin.on_hover_text(tr("Stopper rotasjon og sveip. Knappene reagerer straks du tar på dem.", "Stops the rotation and swiping. Buttons react as soon as you touch them.")).clicked() {
                 self.hub.status.send_modify(|s| s.pinned = !s.pinned);
             }
-            let text = if self.show_zones { "Skjul knapper" } else { "Vis knapper" };
-            if ui.add(on(art.button(Icon::Check, text), self.show_zones)).on_hover_text("Marker knappene i bildet").clicked() {
+            let text = if self.show_zones { tr("Skjul knapper", "Hide buttons") } else { tr("Vis knapper", "Show buttons") };
+            if ui.add(on(art.button(Icon::Check, text), self.show_zones)).on_hover_text(tr("Marker knappene i bildet", "Mark the buttons in the picture")).clicked() {
                 self.show_zones = !self.show_zones;
             }
             ui.data_mut(|d| d.insert_temp(id, ui.min_rect().right() - start));

@@ -10,15 +10,17 @@
 </style>
 <div id="time"></div><div id="date"></div><div id="xmas"></div>
 <script>
+const en = window.espLang === 'en', locale = en ? 'en-GB' : 'nb-NO';
 function draw() {
   const now = new Date(), set = (id, t) => document.getElementById(id).textContent = t;
-  set('time', now.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' }));
-  set('date', now.toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'long' }));
+  set('time', now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }));
+  set('date', now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' }));
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   let eve = new Date(now.getFullYear(), 11, 24);
   if (eve < today) eve = new Date(now.getFullYear() + 1, 11, 24);
   const days = Math.round((eve - today) / 864e5);
-  set('xmas', days === 0 ? 'God jul!' : days === 1 ? '1 dag til julaften' : `${days} dager til julaften`);
+  set('xmas', en ? (days === 0 ? 'Merry Christmas!' : `${days} ${days === 1 ? 'day' : 'days'} to Christmas Eve`)
+                 : days === 0 ? 'God jul!' : `${days} ${days === 1 ? 'dag' : 'dager'} til julaften`);
 }
 draw(); setInterval(draw, 1000);
 </script>

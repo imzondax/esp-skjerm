@@ -1,4 +1,4 @@
-//! "Innstillinger": importing plugins, and setting up the ESP32.
+//! "Innstillinger": the language, importing plugins, and setting up the ESP32.
 
 use std::{sync::mpsc, thread};
 
@@ -8,7 +8,7 @@ use super::{
     App,
     theme::{Icon, bold},
 };
-use crate::{import, pages};
+use crate::{import, pages, lang::{Language, tr, trf}};
 
 /// The names of the new pages, or None when the user cancelled.
 pub type Imported = anyhow::Result<Option<Vec<String>>>;
@@ -20,17 +20,17 @@ impl App {
         {
             self.importing = None;
             self.import_text = match result {
-                Ok(Ok(Some(names))) => format!("Importert: {}. Du finner det nederst i listen over sider.", names.join(", ")),
+                Ok(Ok(Some(names))) => trf!("Importert: {}. Du finner det nederst i listen over sider.", "Imported: {}. You find it at the bottom of the page list.", names.join(", ")),
                 Ok(Ok(None)) => String::new(),
-                Ok(Err(e)) => format!("Ikke importert: {e}."),
-                Err(_) => "Ikke importert: noe gikk galt.".into(),
+                Ok(Err(e)) => trf!("Ikke importert: {e}.", "Not imported: {e}."),
+                Err(_) => tr("Ikke importert: noe gikk galt.", "Not imported: something went wrong.").into(),
             };
         }
 
         ui.horizontal(|ui| {
-            ui.label(bold("Innstillinger", 18.0));
+            ui.label(bold(tr("Innstillinger", "Settings"), 18.0));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("Tilbake").clicked() {
+                if ui.button(tr("Tilbake", "Back")).clicked() {
                     self.show_settings = false;
                 }
             });
@@ -40,17 +40,27 @@ impl App {
     }
 
     fn sections(&mut self, ui: &mut egui::Ui) {
-        ui.label(bold("Importer plugins", 15.0));
-        ui.label("En plugin er en mappe med index.html. Velg en zip-fil eller en mappe, med én eller flere plugins i.");
-        ui.label("En plugin kan bruke internett og se det sidene viser. Importer bare fra noen du stoler på.");
+        ui.horizontal(|ui| {
+            ui.label(bold(tr("Språk", "Language"), 15.0));
+            ui.add_space(8.0);
+            // Each in its own language, so it can be found from the wrong one.
+            ui.selectable_value(&mut self.config.language, Language::Norwegian, "Norsk");
+            ui.selectable_value(&mut self.config.language, Language::English, "English");
+        });
+        ui.add_space(8.0);
+        ui.separator();
+        ui.add_space(8.0);
+        ui.label(bold(tr("Importer plugins", "Import plugins"), 15.0));
+        ui.label(tr("En plugin er en mappe med index.html. Velg en zip-fil eller en mappe, med én eller flere plugins i.", "A plugin is a folder with an index.html. Choose a zip file or folder with one or more."));
+        ui.label(tr("En plugin kan bruke internett og se det sidene viser. Importer bare fra noen du stoler på.", "Plugins can use the internet and see what pages show. Import only what you trust."));
         ui.add_space(8.0);
         let mut pick = None;
         ui.add_enabled_ui(self.importing.is_none(), |ui| {
             ui.horizontal(|ui| {
-                if ui.add(self.art.button(Icon::Plus, "Velg zip-fil …")).clicked() {
+                if ui.add(self.art.button(Icon::Plus, tr("Velg zip-fil …", "Choose zip file …"))).clicked() {
                     pick = Some(false);
                 }
-                if ui.add(self.art.button(Icon::Plus, "Velg mappe …")).clicked() {
+                if ui.add(self.art.button(Icon::Plus, tr("Velg mappe …", "Choose folder …"))).clicked() {
                     pick = Some(true);
                 }
             });

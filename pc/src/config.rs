@@ -5,7 +5,11 @@ use std::{collections::BTreeMap, fs, path::PathBuf, thread, time::Duration};
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 
-use crate::{Hub, actions::Binding};
+use crate::{
+    Hub,
+    actions::Binding,
+    lang::{Language, trf},
+};
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -19,11 +23,12 @@ pub struct Config {
     pub brightness: u8,
     /// Minutes between each time the sports events are fetched.
     pub sports_minutes: u32,
+    pub language: Language,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Self { pages: Vec::new(), playing: true, port: None, host: "esp-skjerm.local".into(), brightness: 50, sports_minutes: 45 }
+        Self { pages: Vec::new(), playing: true, port: None, host: "esp-skjerm.local".into(), brightness: 50, sports_minutes: 45, language: Language::default() }
     }
 }
 
@@ -86,7 +91,7 @@ pub fn autosave(hub: &'static Hub) {
             let now = hub.config.borrow().clone();
             if now != saved {
                 if let Err(e) = save(&now) {
-                    hub.log(format!("Fikk ikke lagret innstillingene: {e}"));
+                    hub.log(trf!("Fikk ikke lagret innstillingene: {e}", "Could not save the settings: {e}"));
                 }
                 saved = now;
             }

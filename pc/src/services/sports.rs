@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
 use super::Service;
-use crate::{Hub, config};
+use crate::{Hub, config, lang::{english, tr, trf}};
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum SportCategory {
@@ -172,19 +172,41 @@ impl Service for Sports {
             self.failed = self.cache.refresh(now, download);
             (self.tried, self.presses) = (Some(now), presses);
             if !self.failed.is_empty() {
-                self.hub.log(format!("Sport: fikk ikke svar fra {}", self.failed.join(", ")));
+                let names: Vec<_> = self.failed.iter().map(|name| translated(name)).collect();
+                self.hub.log(trf!("Sport: fikk ikke svar fra {}", "Sports: no answer from {}", names.join(", ")));
             }
             let saved = serde_json::to_string(&self.cache).map(|text| fs::write(config::file("sports.json"), text));
             if !matches!(saved, Ok(Ok(()))) {
-                self.hub.log("Sport: fikk ikke lagret kampene på disken".into());
+                self.hub.log(tr("Sport: fikk ikke lagret kampene på disken", "Sports: could not save the events on disk").into());
             }
         }
+        let mut events = self.cache.upcoming(now);
+        for event in &mut events {
+            event.title = translated(&event.title);
+            event.subtitle = translated(&event.subtitle);
+        }
         json!({
-            "events": self.cache.upcoming(now),
+            "events": events,
             "fetched": self.cache.fetched,
-            "failed": self.failed,
+            "failed": self.failed.iter().map(|name| translated(name)).collect::<Vec<_>>(),
             "presses": self.presses,
         })
+    }
+}
+
+/// The saved events are in Norwegian.
+fn translated(text: &str) -> String {
+    if !english() {
+        return text.into();
+    }
+    match text {
+        "Formel 1" => "Formula 1".into(),
+        TESTING => "Pre-season testing".into(),
+        RACE => "Race".into(),
+        "Hovedkort" => "Main card".into(),
+        "Sprintkvalifisering" => "Sprint qualifying".into(),
+        "Kvalifisering" => "Qualifying".into(),
+        _ => text.replace("Trening ", "Practice ").replace("Dag ", "Day "),
     }
 }
 
@@ -394,6 +416,14 @@ mod tests {
         // OpenF1 decides the time; one hour off for Melbourne until summer time ends.
         assert_eq!([start(3), start(5), start(6)], ["12 12:30", "03 05:00", "04 05:00"]);
         assert_eq!(found[4].start_time_utc.to_rfc3339(), "2027-03-14T15:00:00+00:00");
+    }
+
+    #[test]
+    fn all_session_names_are_translated() {
+        crate::lang::set(crate::lang::Language::English);
+        let all: Vec<_> = ["Trening 1", "Sprintkvalifisering", "Dag 2", TESTING, "Bahrain GP"].map(translated).into();
+        crate::lang::set(crate::lang::Language::Norwegian); // the other tests expect it
+        assert_eq!(all, ["Practice 1", "Sprint qualifying", "Day 2", "Pre-season testing", "Bahrain GP"]);
     }
 
     #[test]

@@ -102,7 +102,7 @@
       <a href="https://github.com/imzondax/esp-skjerm/releases/latest/download/esp-skjerm-windows.zip">Download for Windows</a>
       <a href="https://github.com/imzondax/esp-skjerm">See the code</a>
     </div>
-    <p class="small">Free. Made for one board, the NiceMCU-32S-DEV 2.8" IPS. The program and its pages are in Norwegian.</p>
+    <p class="small">Free. Made for one board, the NiceMCU-32S-DEV 2.8" IPS. In English and Norwegian.</p>
   </div>
   <div class="demo">
     <div class="device"><div class="screen" id="screen"></div></div>
@@ -169,8 +169,8 @@
     <h2>Get started</h2>
     <ol>
       <li><a href="https://github.com/imzondax/esp-skjerm/releases/latest/download/esp-skjerm-windows.zip">Download the zip file</a>, unpack it and connect the board with USB.</li>
-      <li>Start <code>esp-skjerm.exe</code> and press <b>Innstillinger</b> (Settings).</li>
-      <li>Choose the COM port, add WiFi if you want it, and press <b>Skriv firmware</b> (Write firmware). This replaces what is on the board.</li>
+      <li>Start <code>esp-skjerm.exe</code> and press <b>Settings</b>.</li>
+      <li>Choose the COM port, add WiFi if you want it, and press <b>Write firmware</b>. This replaces what is on the board.</li>
     </ol>
     <p class="small">Needs Windows with Chrome or Edge. The program is not signed, so Windows may warn about an unknown publisher.</p>
   </div>
@@ -212,9 +212,9 @@ function events() {
   const weekend = (day, title, venue, sessions) => sessions.map(([name, d, h, m]) => event('Formula1', title, name, at(day + d, h, m), venue));
   return [
     event('ManUtd', "Man Utd vs Nott'm Forest", 'Premier League', at(3, 17, 30), 'Old Trafford'),
-    event('Ufc', 'UFC Fight Night: Rodriguez vs Garcia', 'Hovedkort', at(9, 2), 'American Airlines Center'),
-    ...weekend(5, 'Bahrain GP', 'Sakhir', [['Trening 1', 0, 12, 30], ['Sprintkvalifisering', 0, 16, 30], ['Sprint', 1, 13], ['Kvalifisering', 1, 17], ['Løp', 2, 16]]),
-    ...weekend(19, 'Japanese GP', 'Suzuka', [['Trening 1', 0, 4, 30], ['Trening 2', 0, 8], ['Trening 3', 1, 4, 30], ['Kvalifisering', 1, 8], ['Løp', 2, 7]]),
+    event('Ufc', 'UFC Fight Night: Rodriguez vs Garcia', 'Main card', at(9, 2), 'American Airlines Center'),
+    ...weekend(5, 'Bahrain GP', 'Sakhir', [['Practice 1', 0, 12, 30], ['Sprint qualifying', 0, 16, 30], ['Sprint', 1, 13], ['Qualifying', 1, 17], ['Race', 2, 16]]),
+    ...weekend(19, 'Japanese GP', 'Suzuka', [['Practice 1', 0, 4, 30], ['Practice 2', 0, 8], ['Practice 3', 1, 4, 30], ['Qualifying', 1, 8], ['Race', 2, 7]]),
   ];
 }
 const sports = { events: events(), fetched: new Date().toISOString() };
@@ -236,6 +236,7 @@ window.demo = {
   },
 };
 const bridge = `
+  window.espLang = 'en';
   window.fetch = async url => new Response(JSON.stringify(parent.demo.data(url)));
   window.espZones = () => {};
   addEventListener('click', e => {

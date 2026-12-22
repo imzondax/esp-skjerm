@@ -12,22 +12,23 @@ use super::{
 use crate::{
     actions::{Action, Binding, MediaKey},
     keys, pages,
+    lang::{tr, trf},
 };
 
-const MEDIA: [(MediaKey, &str); 6] = [
-    (MediaKey::PlayPause, "Spill/pause"),
-    (MediaKey::Next, "Neste spor"),
-    (MediaKey::Previous, "Forrige spor"),
-    (MediaKey::VolumeUp, "Volum opp"),
-    (MediaKey::VolumeDown, "Volum ned"),
-    (MediaKey::Mute, "Demp lyd"),
+const MEDIA: [(MediaKey, &str, &str); 6] = [
+    (MediaKey::PlayPause, "Spill/pause", "Play/pause"),
+    (MediaKey::Next, "Neste spor", "Next track"),
+    (MediaKey::Previous, "Forrige spor", "Previous track"),
+    (MediaKey::VolumeUp, "Volum opp", "Volume up"),
+    (MediaKey::VolumeDown, "Volum ned", "Volume down"),
+    (MediaKey::Mute, "Demp lyd", "Mute"),
 ];
 
 fn name(action: &Action) -> &'static str {
     match action {
-        Action::None => "Ingen",
-        Action::Keys(_) => "Hurtigtast",
-        Action::Media(key) => MEDIA.iter().find(|(k, _)| k == key).map_or("?", |(_, name)| name),
+        Action::None => tr("Ingen", "None"),
+        Action::Keys(_) => tr("Hurtigtast", "Shortcut"),
+        Action::Media(key) => MEDIA.iter().find(|(k, ..)| k == key).map_or("?", |(_, no, en)| tr(no, en)),
     }
 }
 
@@ -38,17 +39,17 @@ impl App {
         ui.horizontal(|ui| {
             ui.add(art.icon(Icon::Shown, 26.0));
             ui.add_space(6.0);
-            ui.label(bold(&page.id, 18.0));
+            ui.label(bold(pages::title(&page.id), 18.0));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let last = self.status.found.len() < 2; // something must be left to show
-                let button = egui::Button::image(art.icon(Icon::Trash, 18.0).alt_text("Slett siden"));
-                if ui.add_enabled(!last, button).on_hover_text("Slett siden").clicked() {
+                let button = egui::Button::image(art.icon(Icon::Trash, 18.0).alt_text(tr("Slett siden", "Delete page")));
+                if ui.add_enabled(!last, button).on_hover_text(tr("Slett siden", "Delete page")).clicked() {
                     self.ask_delete = Some(page.id.clone());
                 }
             });
         });
         ui.horizontal(|ui| {
-            ui.label("Vises i");
+            ui.label(tr("Vises i", "Shown for"));
             let menu = egui::ComboBox::from_id_salt("seconds").width(84.0).selected_text(format!("{} s", page.seconds));
             menu.icon(theme::chevron).show_ui(ui, |ui| {
                 for seconds in [5, 10, 15, 20, 30, 60, 120, 300] {
@@ -59,7 +60,7 @@ impl App {
         if page.id.contains("sport") || page.id.contains("formel") {
             let data = self.hub.data.lock().unwrap().get("sports").cloned().unwrap_or_default();
             ui.horizontal(|ui| {
-                ui.label("Hentes hvert");
+                ui.label(tr("Hentes hvert", "Update every"));
                 let minutes = &mut self.config.sports_minutes;
                 let menu = egui::ComboBox::from_id_salt("sports").width(84.0).selected_text(format!("{minutes} min"));
                 menu.icon(theme::chevron).show_ui(ui, |ui| {
@@ -69,19 +70,19 @@ impl App {
                 });
             });
             let busy = data["presses"] != self.hub.refresh_sports.load(Ordering::Relaxed);
-            if ui.add_enabled(!busy, art.button(Icon::Refresh, "Oppdater nå")).clicked() {
+            if ui.add_enabled(!busy, art.button(Icon::Refresh, tr("Oppdater nå", "Update now"))).clicked() {
                 self.hub.refresh_sports.fetch_add(1, Ordering::Relaxed);
             }
             let fetched = data["fetched"].as_str().and_then(|t| t.parse::<DateTime<Local>>().ok());
             let failed: Vec<_> = data["failed"].as_array().into_iter().flatten().filter_map(|f| f.as_str()).collect();
             let text = match fetched {
-                _ if busy => "Henter …".into(),
-                Some(t) => format!("Sist hentet {}", t.format("%d.%m kl. %H:%M")),
-                None => "Ikke hentet ennå".into(),
+                _ if busy => tr("Henter …", "Updating …").into(),
+                Some(t) => trf!("Sist hentet {}", "Last updated {}", t.format(tr("%d.%m kl. %H:%M", "%d %b, %H:%M"))),
+                None => tr("Ikke hentet ennå", "Not updated yet").into(),
             };
             ui.label(RichText::new(text).color(theme::MUTED).small());
             if !busy && !failed.is_empty() {
-                let text = format!("Ingen svar fra {}. Viser det som er lagret.", failed.join(", "));
+                let text = trf!("Ingen svar fra {}. Viser det som er lagret.", "No answer from {}. Showing what is saved.", failed.join(", "));
                 ui.label(RichText::new(text).color(theme::BAD).small());
             }
         }
@@ -93,9 +94,9 @@ impl App {
                 ui.label(bold(text, 15.0));
             });
         };
-        heading(ui, Icon::Wrench, "Knapper");
+        heading(ui, Icon::Wrench, tr("Knapper", "Buttons"));
         if self.status.zones.is_empty() {
-            ui.label(RichText::new("Denne siden har ingen knapper.").color(theme::MUTED));
+            ui.label(RichText::new(tr("Denne siden har ingen knapper.", "This page has no buttons.")).color(theme::MUTED));
         }
         let room = ui.available_height() - 210.0;
         egui::ScrollArea::vertical().id_salt("buttons").max_height(room.max(80.0)).show(ui, |ui| {
@@ -117,7 +118,7 @@ impl App {
             }
         });
         ui.separator();
-        heading(ui, Icon::Log, "Hendelser");
+        heading(ui, Icon::Log, tr("Hendelser", "Events"));
         egui::Frame::new().fill(ui.visuals().extreme_bg_color).stroke(egui::Stroke::new(1.0, theme::BORDER)).corner_radius(12).inner_margin(10).show(ui, |ui| {
             egui::ScrollArea::vertical().id_salt("log").auto_shrink([false, false]).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 5.0;
@@ -131,11 +132,11 @@ impl App {
 
 fn binding(ui: &mut egui::Ui, b: &mut Binding) {
     egui::ComboBox::from_id_salt("action").icon(theme::chevron).width(190.0).selected_text(name(&b.action)).show_ui(ui, |ui| {
-        ui.selectable_value(&mut b.action, Action::None, "Ingen");
-        for (key, name) in MEDIA {
-            ui.selectable_value(&mut b.action, Action::Media(key), name);
+        ui.selectable_value(&mut b.action, Action::None, tr("Ingen", "None"));
+        for (key, no, en) in MEDIA {
+            ui.selectable_value(&mut b.action, Action::Media(key), tr(no, en));
         }
-        if ui.selectable_label(matches!(b.action, Action::Keys(_)), "Hurtigtast").clicked() {
+        if ui.selectable_label(matches!(b.action, Action::Keys(_)), tr("Hurtigtast", "Shortcut")).clicked() {
             b.action = Action::Keys(String::new());
         }
     });
@@ -146,11 +147,11 @@ fn binding(ui: &mut egui::Ui, b: &mut Binding) {
         }
     }
     ui.horizontal(|ui| {
-        ui.label("Pause mellom trykk");
+        ui.label(tr("Pause mellom trykk", "Pause between taps"));
         ui.add(egui::DragValue::new(&mut b.cooldown_ms).range(0..=10_000).suffix(" ms"));
     });
     ui.horizontal(|ui| {
-        ui.label("Må holdes i");
+        ui.label(tr("Må holdes i", "Must be held for"));
         ui.add(egui::DragValue::new(&mut b.hold_ms).range(0..=5_000).suffix(" ms"));
     });
 }

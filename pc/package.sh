@@ -18,7 +18,7 @@ cargo build --release --target-dir target/dist
 out=target/package/esp-skjerm
 rm -rf target/package
 mkdir -p "$out" dist
-cp target/dist/release/esp-skjerm.exe LES-MEG.txt PLUGINS.md "$out/"
+cp target/dist/release/esp-skjerm.exe LES-MEG.txt README.txt PLUGINS.md "$out/"
 cp ../esp-view/LICENSE-NiceMCU.txt "$out/"
 cp -r plugins "$out/"
 rm -rf "$out/plugins/50-apper" # addresses on the owner's own network
