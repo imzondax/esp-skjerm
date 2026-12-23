@@ -16,7 +16,17 @@ use windows::{
 
 use super::Service;
 
-pub struct Media;
+/// How many times the cover is read after a change of track, as it often arrives a little after the title.
+const COVER_READS: u32 = 10;
+
+#[derive(Default)]
+pub struct Media {
+    /// Kept, because every new one costs threads both here and in the media service of Windows (NPSMSvc).
+    manager: Option<Manager>,
+    /// Title and artist, and how many times the cover has been read.
+    track: (String, String, u32),
+    art: Option<String>,
+}
 
 impl Service for Media {
     fn name(&self) -> &'static str {
@@ -24,36 +34,56 @@ impl Service for Media {
     }
 
     fn interval(&self) -> Duration {
-        Duration::from_millis(500)
+        // After an error: the media system of Windows can lock up, and every question then leaves a thread behind.
+        if self.manager.is_none() { Duration::from_secs(30) } else { Duration::from_millis(500) }
     }
 
     /// null when nothing is playing.
     fn poll(&mut self) -> Value {
-        now_playing().unwrap_or(Value::Null)
+        self.now_playing().unwrap_or_else(|e| {
+            // An empty answer (not an error code) only means that nothing is playing.
+            if e.code().is_err() {
+                self.manager = None;
+            }
+            Value::Null
+        })
     }
 }
 
-fn now_playing() -> Result<Value> {
-    let session = Manager::RequestAsync()?.join()?.GetCurrentSession()?;
-    let track = session.TryGetMediaPropertiesAsync()?.join()?;
-    let time = session.GetTimelineProperties()?;
-    let playing = session.GetPlaybackInfo()?.PlaybackStatus()? == Playback::Playing;
-    let length = seconds(time.EndTime()?.Duration);
-    let mut position = seconds(time.Position()?.Duration);
-    if playing {
-        // Apps report the position only now and then.
-        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs_f64();
-        position += (now - unix(time.LastUpdatedTime()?.UniversalTime)).max(0.0);
+impl Media {
+    fn now_playing(&mut self) -> Result<Value> {
+        let manager = match &self.manager {
+            Some(manager) => manager.clone(),
+            None => self.manager.insert(Manager::RequestAsync()?.join()?).clone(),
+        };
+        let session = manager.GetCurrentSession()?;
+        let track = session.TryGetMediaPropertiesAsync()?.join()?;
+        let (title, artist) = (track.Title()?.to_string(), track.Artist()?.to_string());
+        if (&self.track.0, &self.track.1) != (&title, &artist) {
+            self.track = (title.clone(), artist.clone(), 0);
+        }
+        if self.track.2 < COVER_READS {
+            self.track.2 += 1;
+            self.art = art(&track).ok();
+        }
+        let time = session.GetTimelineProperties()?;
+        let playing = session.GetPlaybackInfo()?.PlaybackStatus()? == Playback::Playing;
+        let length = seconds(time.EndTime()?.Duration);
+        let mut position = seconds(time.Position()?.Duration);
+        if playing {
+            // Apps report the position only now and then.
+            let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs_f64();
+            position += (now - unix(time.LastUpdatedTime()?.UniversalTime)).max(0.0);
+        }
+        Ok(json!({
+            "title": title,
+            "artist": artist,
+            "art": self.art,
+            "playing": playing,
+            "position": position.min(length),
+            "length": length,
+        }))
     }
-    Ok(json!({
-        "title": track.Title()?.to_string(),
-        "artist": track.Artist()?.to_string(),
-        // Read every time, as it often arrives a little after the title.
-        "art": art(&track).ok(),
-        "playing": playing,
-        "position": position.min(length),
-        "length": length,
-    }))
 }
 
 /// The cover or thumbnail as a data URL. Fails when there is none.
