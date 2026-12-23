@@ -8,6 +8,7 @@ mod news;
 mod pc;
 mod plex;
 mod sensors;
+pub mod sim;
 mod sports;
 pub mod weather;
 
@@ -25,7 +26,7 @@ pub trait Service: Send {
 }
 
 fn all(hub: &'static Hub) -> Vec<Box<dyn Service>> {
-    vec![Box::new(apps::Apps), Box::new(clock::Clock(hub)), Box::new(media::Media), Box::new(news::News::new(hub)), Box::new(plex::Plex::default()), Box::new(sports::Sports::new(hub)), Box::new(weather::Weather::new(hub)), Box::new(pc::Pc(sysinfo::System::new().expect("systeminfo"), sensors::Gpu::new()))]
+    vec![Box::new(apps::Apps), Box::new(clock::Clock(hub)), Box::new(media::Media), Box::new(news::News::new(hub)), Box::new(plex::Plex::default()), Box::new(sim::Sim::new()), Box::new(sports::Sports::new(hub)), Box::new(weather::Weather::new(hub)), Box::new(pc::Pc(sysinfo::System::new().expect("systeminfo"), sensors::Gpu::new()))]
 }
 
 /// For https, with the certificates of Windows.

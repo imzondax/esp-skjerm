@@ -90,6 +90,7 @@ Read it with `fetch('/api/name')`. The answer is JSON.
 | `/api/clock` | The holiday to count down to: `name`, `greeting`, `theme` and `start` (milliseconds, for `new Date()`). `null` when the user wants no countdown. | twice a second |
 | `/api/weather` | The forecast from MET Norway for the city chosen in the program: `place`, `now` and `hours` (`time` in milliseconds, `temp` in °C, `wind` in m/s, `rain` in mm, `symbol`) and `days` (`date`, `max`, `min`, `symbol`). Only `place` and `error` without a forecast. The symbols are the names of the pictures in `25-vaer/icons`. | when MET has a new one, about every half hour |
 | `/api/news` | `rss`: the news feed from Fædrelandsvennen as text, for `DOMParser`. `null` when it could not be read. | every 10 minutes |
+| `/api/sim` | `lights` in Assetto Corsa: `off`, `low` or `high`. `null` when the game is not running. Needs Custom Shaders Patch and the SimHub app in the game. | ten times a second |
 | `/api/sports` | `events`: a list with `category` (`ManUtd`, `Ufc`, `Formula1`), `title`, `subtitle`, `start_time_utc` and `venue` (may be `null`) | every 45 minutes, can be changed |
 
 - Right after the program starts, the answer can be 404. Use `try`/`catch`, as in the example.

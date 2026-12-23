@@ -114,7 +114,7 @@ pub fn cpu_temperature() -> Option<f64> {
     hottest_core(&shared_memory("Global\\HWiNFO_SENS_SM2")?, now)
 }
 
-fn shared_memory(name: &str) -> Option<Vec<u8>> {
+pub fn shared_memory(name: &str) -> Option<Vec<u8>> {
     unsafe {
         let file = OpenFileMappingW(FILE_MAP_READ.0, false, &HSTRING::from(name)).ok()?;
         let view = MapViewOfFile(file, FILE_MAP_READ, 0, 0, 0);
