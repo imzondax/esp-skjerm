@@ -11,6 +11,7 @@ mod holidays;
 mod import;
 mod keys;
 mod lang;
+mod log;
 mod pages;
 mod patch;
 mod protocol;
@@ -89,6 +90,7 @@ pub struct Hub {
 impl Hub {
     pub fn log(&self, line: String) {
         println!("{line}");
+        log::write(&line);
         self.status.send_modify(|s| {
             s.log.push_front(line);
             s.log.truncate(50);
@@ -140,6 +142,7 @@ async fn run(hub: &'static Hub, mut input: mpsc::UnboundedReceiver<Input>) -> Re
         .await
         .with_context(|| lang::trf!("{} er opptatt. Kjører programmet allerede?", "{} is in use. Is the program already running?", server::ADDR))?;
     config::autosave(hub);
+    log::watch();
     services::start(hub);
     std::thread::spawn(move || serial::run(hub));
     tokio::select! {

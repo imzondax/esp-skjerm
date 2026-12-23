@@ -1,5 +1,5 @@
 //! Who is watching Plex and what is new there, from PlexVault, for plugins/60-plex.
-//! The address and PlexVault's "Display API key" are in plugins/60-plex/plex.json: {"url": "http://…:8585", "key": "…"}
+//! The address and PlexVault's "Display API key" are in %APPDATA%\ESP-skjerm\plex.json, where no page can read them: {"url": "http://…:8585", "key": "…"}
 
 use std::{collections::HashMap, fs, time::Duration};
 
@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::Service;
-use crate::pages;
+use crate::config;
 
 /// The largest PlexVault gives.
 const POSTER: (u16, u16) = (64, 96);
@@ -36,7 +36,7 @@ impl Service for Plex {
 
     fn poll(&mut self) -> Value {
         // Read every time, so a change works at once.
-        let text = fs::read_to_string(pages::dir().join("60-plex").join("plex.json")).unwrap_or_default();
+        let text = fs::read_to_string(config::file("plex.json")).unwrap_or_default();
         let Ok(settings) = serde_json::from_str(&text) else { return json!({"error": "setup"}) };
         self.summary(&settings).unwrap_or_else(|_| json!({"error": "offline"}))
     }

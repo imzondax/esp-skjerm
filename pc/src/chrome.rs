@@ -15,6 +15,7 @@ use tokio::{
     net::TcpStream,
     process::{Child, Command},
     sync::mpsc::UnboundedReceiver,
+    time::MissedTickBehavior,
 };
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async, tungstenite::Message};
 
@@ -115,6 +116,9 @@ struct Turning {
     until: Instant,
 }
 
+/// Chrome is asked for a sign of life every second. After so many without an answer it is started again.
+const QUIET: u32 = 15;
+
 /// How long the slide takes on the ESP32, roughly. Taps in that time could hit a button that isn't there yet.
 const SLIDE: Duration = Duration::from_millis(500);
 
@@ -132,7 +136,8 @@ pub async fn run(hub: &Hub, input: &mut UnboundedReceiver<Input>, keyboard: &Key
     };
     publish(&scan.0);
 
-    let (_chrome, mut page) = launch().await?; // _chrome: killed on drop
+    let started = tokio::time::timeout(Duration::from_secs(60), launch()).await;
+    let (_chrome, mut page) = started.context(tr("Chrome svarte ikke", "Chrome did not answer"))??; // _chrome: killed on drop
     // After a restart: ignore taps from the time without a picture, and go on with the same page.
     while input.try_recv().is_ok() {}
     let active = hub.status.borrow().active.clone();
@@ -149,11 +154,14 @@ pub async fn run(hub: &Hub, input: &mut UnboundedReceiver<Input>, keyboard: &Key
     let restart_wait = || hub.status.send_modify(|s| s.shown_at = Some(Instant::now()));
     restart_wait();
     let mut tick = tokio::time::interval(Duration::from_secs(1));
+    tick.set_missed_tick_behavior(MissedTickBehavior::Delay); // not one for every second the PC was asleep
+    let mut quiet = 0;
     loop {
         let mut go = None;
         tokio::select! {
             msg = page.recv() => {
                 let msg = msg?;
+                quiet = 0;
                 let p = &msg["params"];
                 if msg["method"] == "Page.screencastFrame" {
                     page.send("Page.screencastFrameAck", json!({"sessionId": p["sessionId"]})).await?;
@@ -247,6 +255,11 @@ pub async fn run(hub: &Hub, input: &mut UnboundedReceiver<Input>, keyboard: &Key
                 }
             }
             _ = tick.tick() => {
+                quiet += 1;
+                if quiet > QUIET {
+                    bail!(tr("Chrome svarte ikke", "Chrome did not answer"));
+                }
+                page.send("Browser.getVersion", json!({})).await?;
                 // Keep the last good list while files are being moved around.
                 if let Ok(now) = pages::scan(&pages::dir()) && now != scan {
                     scan = now;
@@ -351,6 +364,9 @@ async fn launch() -> Result<(Child, Page)> {
 
     let mut child = Command::new(find_browser()?)
         .args(["--headless=new", "--remote-debugging-port=0", "--no-first-run", "--hide-scrollbars"])
+        // Things our pages do not use, which cost time at the start and 50 MB on the disk.
+        .args(["--disable-extensions", "--disable-component-update", "--disable-background-networking", "--disable-sync", "--disable-default-apps"])
+        .arg("--disable-features=OptimizationHints,OptimizationGuideModelDownloading,Translate,MediaRouter")
         .arg(format!("--user-data-dir={}", profile.display()))
         .arg("about:blank")
         .stdout(Stdio::null())

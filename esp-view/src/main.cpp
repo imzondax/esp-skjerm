@@ -49,6 +49,7 @@ String ssid, pass;
 bool usb = false;  // the PC program is talking to us over USB
 uint32_t usb_heard = 0;
 uint32_t touch_gap = 0;  // longest time between two looks at the touch panel, for the log
+uint32_t touch_errors = 0;  // failed readings with a finger on the screen, for the log
 
 bool on_transfer_done(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t*, void*) {
   BaseType_t woken = pdFALSE;
@@ -144,13 +145,15 @@ void init_display() {
   ESP_ERROR_CHECK(esp_lcd_panel_disp_on_off(panel, true));
 }
 
-// False on an I2C error or when nothing touches the screen.
-bool read_touch(uint16_t& x, uint16_t& y) {
+// False on an I2C error (then `error` is set) or when nothing touches the screen.
+bool read_touch(uint16_t& x, uint16_t& y, bool& error) {
+  error = true;
   Wire.beginTransmission(board::kTouchAddress);
   Wire.write(0x02);
   if(Wire.endTransmission(false) != 0) return false;
   uint8_t p[5] = {};
   if(Wire.requestFrom(board::kTouchAddress, static_cast<uint8_t>(sizeof p)) != sizeof p) return false;
+  error = false;
   for(uint8_t& b : p) b = Wire.read();
   if(p[0] == 0) return false;
   // Native portrait coordinates -> rotated landscape.
@@ -189,8 +192,16 @@ void poll_touch() {
   touch_gap = std::max<uint32_t>(touch_gap, millis() - last_poll);
   last_poll = millis();
 
+  static uint8_t errors = 0;  // in a row
   uint16_t nx, ny;
-  if(read_touch(nx, ny)) {
+  bool error;
+  const bool touched = read_touch(nx, ny, error);
+  errors = error ? errors + 1 : 0;
+  if(error && down) {
+    ++touch_errors;
+    if(errors < 3) return;  // one failed reading is not a lifted finger, or a held button is pressed twice
+  }
+  if(touched) {
     if(!down || nx != x || ny != y) send_touch(down ? kMove : kDown, nx, ny);
     down = true;
     x = nx;
@@ -281,9 +292,9 @@ bool draw_frame(const Head& h, bool (*read)(uint8_t*, size_t)) {
   ++frames;
   busy_ms += millis() - start;
   if(millis() - last_log > 10000) {
-    Serial.printf("[link] %.1f fps, receive and draw %u ms, last %u bytes, touch gap %u ms, free heap %u, WiFi signal %d dBm\n", frames * 1000.0f / (millis() - last_log),
-                  busy_ms / frames, h.size, touch_gap, ESP.getFreeHeap(), WiFi.RSSI());
-    frames = busy_ms = touch_gap = 0;
+    Serial.printf("[link] %.1f fps, receive and draw %u ms, last %u bytes, touch gap %u ms, touch errors %u, free heap %u, WiFi signal %d dBm\n", frames * 1000.0f / (millis() - last_log),
+                  busy_ms / frames, h.size, touch_gap, touch_errors, ESP.getFreeHeap(), WiFi.RSSI());
+    frames = busy_ms = touch_gap = touch_errors = 0;
     last_log = millis();
   }
   return !incoming.broken;

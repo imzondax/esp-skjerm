@@ -27,6 +27,7 @@ ESP32 and not with the mouse in the program. If the game runs as administrator, 
 - `lang.rs`: Norwegian and English. `tr("norsk", "English")` picks one, and `trf!` does the same with values.
 - `autostart.rs`: start with Windows.
 - `config.rs`: settings, saved in `%APPDATA%\ESP-skjerm\config.json`.
+- `log.rs`: events and memory use, in `log.txt` in the same folder.
 - `ui/`: the window (`sidebar`, `stage`, `inspector`, `statusbar`, `setup`, `settings`).
 
 ## New data source (Rust)

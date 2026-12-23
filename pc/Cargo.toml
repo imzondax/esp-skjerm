@@ -23,5 +23,6 @@ tokio-tungstenite = "0.30.0"
 tower-http = { version = "0.7.1", features = ["fs"] }
 tray-icon = { version = "0.28", default-features = false }
 ureq = { version = "3.6.0", default-features = false, features = ["gzip", "native-tls-no-default"] } # the TLS that comes with Windows
-windows = { version = "0.62.2", features = ["Win32_UI_Input_KeyboardAndMouse", "Media_Control", "Foundation", "Foundation_Collections", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell_Common", "Win32_System_Com", "Win32_Globalization", "Storage_Streams", "Wdk_Graphics_Direct3D", "Win32_Graphics_Dxgi", "Win32_System_Memory", "Win32_System_Performance"] }
+windows = { version = "0.62.2", features = ["Win32_UI_Input_KeyboardAndMouse", "Media_Control", "Foundation", "Foundation_Collections", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell_Common", "Win32_System_Com", "Win32_Globalization", "Storage_Streams", "Wdk_Graphics_Direct3D", "Win32_Graphics_Dxgi", "Win32_System_Memory", "Win32_System_Performance", "Win32_System_ProcessStatus", "Win32_System_Threading"] }
+windows-future = "0.3.2"
 windows-registry = "0.101.0"

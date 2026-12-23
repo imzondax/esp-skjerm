@@ -1,6 +1,9 @@
 //! What is playing, from the same source as the Windows volume popup. Works with Spotify, browsers and more.
 
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::{
+    sync::mpsc,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
 
 use base64::{Engine, prelude::BASE64_STANDARD};
 use serde_json::{Value, json};
@@ -11,8 +14,10 @@ use windows::{
         GlobalSystemMediaTransportControlsSessionPlaybackStatus as Playback,
     },
     Storage::Streams::DataReader,
-    core::Result,
+    Win32::Foundation::E_ABORT,
+    core::{Interface, Result, RuntimeType},
 };
+use windows_future::{AsyncOperationCompletedHandler, IAsyncOperation};
 
 use super::Service;
 
@@ -54,17 +59,20 @@ impl Media {
     fn now_playing(&mut self) -> Result<Value> {
         let manager = match &self.manager {
             Some(manager) => manager.clone(),
-            None => self.manager.insert(Manager::RequestAsync()?.join()?).clone(),
+            None => self.manager.insert(wait(Manager::RequestAsync()?)?).clone(),
         };
         let session = manager.GetCurrentSession()?;
-        let track = session.TryGetMediaPropertiesAsync()?.join()?;
+        let track = wait(session.TryGetMediaPropertiesAsync()?)?;
         let (title, artist) = (track.Title()?.to_string(), track.Artist()?.to_string());
         if (&self.track.0, &self.track.1) != (&title, &artist) {
             self.track = (title.clone(), artist.clone(), 0);
         }
         if self.track.2 < COVER_READS {
             self.track.2 += 1;
-            self.art = art(&track).ok();
+            self.art = match art(&track) {
+                Err(e) if e.code() == E_ABORT => return Err(e),
+                art => art.ok(),
+            };
         }
         let time = session.GetTimelineProperties()?;
         let playing = session.GetPlaybackInfo()?.PlaybackStatus()? == Playback::Playing;
@@ -86,11 +94,23 @@ impl Media {
     }
 }
 
+/// The media system of Windows can lock up and never answer. Then this fails with E_ABORT.
+fn wait<T: RuntimeType + 'static>(operation: IAsyncOperation<T>) -> Result<T> {
+    let (done, answer) = mpsc::channel();
+    operation.SetCompleted(&AsyncOperationCompletedHandler::new(move |_, _| {
+        _ = done.send(());
+        Ok(())
+    }))?;
+    answer.recv_timeout(Duration::from_secs(5)).map_err(|_| E_ABORT)?;
+    operation.GetResults()
+}
+
 /// The cover or thumbnail as a data URL. Fails when there is none.
 fn art(track: &Track) -> Result<String> {
-    let stream = track.Thumbnail()?.OpenReadAsync()?.join()?;
+    let stream = wait(track.Thumbnail()?.OpenReadAsync()?)?;
     let reader = DataReader::CreateDataReader(&stream)?;
-    let mut bytes = vec![0; reader.LoadAsync(stream.Size()?.min(5_000_000) as u32)?.join()? as usize];
+    let load = reader.LoadAsync(stream.Size()?.min(5_000_000) as u32)?;
+    let mut bytes = vec![0; wait(load.cast::<IAsyncOperation<u32>>()?)? as usize];
     reader.ReadBytes(&mut bytes)?;
     Ok(format!("data:{};base64,{}", stream.ContentType()?, BASE64_STANDARD.encode(bytes)))
 }
@@ -108,6 +128,16 @@ fn unix(ticks: i64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gives_up_when_windows_does_not_answer() {
+        assert_eq!(wait(IAsyncOperation::spawn(|| Ok(7))).unwrap(), 7);
+        let slow = IAsyncOperation::spawn(|| {
+            std::thread::sleep(Duration::from_secs(8));
+            Ok(7)
+        });
+        assert_eq!(wait(slow).unwrap_err().code(), E_ABORT);
+    }
 
     #[test]
     fn windows_time_becomes_unix_time() {

@@ -38,7 +38,7 @@ impl App {
             ui.add_space(6.0);
             ui.add(self.art.icon(Icon::Globe, 22.0));
             let host = egui::TextEdit::singleline(&mut self.config.host).desired_width(120.0);
-            reconnect |= ui.add(host).on_hover_text(tr("WiFi-adresse, brukes uten kabel", "WiFi address, used without a cable")).lost_focus();
+            reconnect |= ui.add(host).on_hover_text(tr("WiFi-adresse, brukes uten kabel. Trykk Enter for å koble til", "WiFi address, used without a cable. Press Enter to connect")).lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             if ui.add(self.art.button(Icon::Refresh, tr("Koble til på nytt", "Reconnect"))).clicked() {
                 reconnect = true;
             }
