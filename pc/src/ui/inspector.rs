@@ -38,9 +38,11 @@ impl App {
         let art = self.art;
         let Some(page) = self.config.pages.iter_mut().find(|p| p.id == self.status.active) else { return };
         ui.horizontal(|ui| {
-            ui.add(art.icon(Icon::Shown, 26.0));
-            ui.add_space(6.0);
-            ui.label(bold(pages::title(&page.id), 18.0));
+            let (icon, color) = super::sidebar::look(&page.id);
+            let (square, _) = ui.allocate_exact_size(egui::Vec2::splat(34.0), egui::Sense::hover());
+            art.tile(ui, square, icon, color);
+            ui.add_space(2.0);
+            ui.label(bold(pages::title(&page.id), 20.0)).on_hover_text(&page.id);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let last = self.status.found.len() < 2; // something must be left to show
                 let button = egui::Button::image(art.icon(Icon::Trash, 18.0).alt_text(tr("Slett siden", "Delete page")));
@@ -94,14 +96,7 @@ impl App {
             city(ui, &mut self.config.city, &mut self.city_text, &mut self.cities);
         }
         ui.separator();
-        let heading = |ui: &mut egui::Ui, icon, text| {
-            ui.horizontal(|ui| {
-                ui.add(art.icon(icon, 22.0));
-                ui.add_space(4.0);
-                ui.label(bold(text, 15.0));
-            });
-        };
-        heading(ui, Icon::Wrench, tr("Knapper", "Buttons"));
+        ui.label(bold(tr("Knapper", "Buttons"), 15.0));
         if self.status.zones.is_empty() {
             ui.label(RichText::new(tr("Denne siden har ingen knapper.", "This page has no buttons.")).color(theme::MUTED));
         }
@@ -125,8 +120,8 @@ impl App {
             }
         });
         ui.separator();
-        heading(ui, Icon::Log, tr("Hendelser", "Events"));
-        egui::Frame::new().fill(ui.visuals().extreme_bg_color).stroke(egui::Stroke::new(1.0, theme::BORDER)).corner_radius(12).inner_margin(10).show(ui, |ui| {
+        ui.label(bold(tr("Hendelser", "Events"), 15.0));
+        egui::Frame::new().fill(ui.visuals().extreme_bg_color).corner_radius(12).inner_margin(10).show(ui, |ui| {
             egui::ScrollArea::vertical().id_salt("log").auto_shrink([false, false]).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 5.0;
                 for line in &self.status.log {
@@ -161,8 +156,8 @@ fn countdown(ui: &mut egui::Ui, choice: &mut String) {
         ui.spacing_mut().item_spacing.y = 2.0;
         for day in holidays::upcoming(Local::now().naive_local()) {
             let selected = *choice == day.id;
-            let color = if day.red && !selected { theme::BAD } else { theme::TEXT };
-            let faint = if selected { theme::TEXT } else { theme::MUTED };
+            let color = if selected { theme::BACK } else if day.red { theme::BAD } else { theme::TEXT };
+            let faint = if selected { theme::BACK } else { theme::MUTED };
             let text = (RichText::new(day.name).color(color), egui::Atom::grow(), RichText::new(short_date(day.start.date())).color(faint).small());
             let row = egui::Button::selectable(selected, text).min_size(egui::vec2(ui.available_width(), 26.0));
             if ui.add(row).clicked() {

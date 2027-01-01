@@ -2,22 +2,24 @@
 <html lang="nb">
 <meta charset="utf-8">
 <style>
-  body { margin: 0; width: 320px; height: 240px; box-sizing: border-box; padding: 8px 10px; display: flex; flex-direction: column;
-         gap: 4px; color: #fff; font-family: "Segoe UI", sans-serif; background: linear-gradient(160deg, #11173a, #090b1a 60%, #0d1436); }
-  header { display: flex; align-items: center; gap: 10px; height: 44px; margin-bottom: 2px; }
-  .logo { flex: none; width: 48px; font-size: 22px; font-weight: 700; color: #ff3b30; }
-  .logo img { display: block; width: 48px; }
+  body { margin: 0; width: 320px; height: 240px; box-sizing: border-box; padding: 0 0 6px; display: flex; flex-direction: column;
+         color: #fff; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; background: #0f0f11; }
+  header { flex: none; display: flex; align-items: center; gap: 10px; height: 58px; margin-bottom: 5px; padding: 0 14px; background: #d00600; }
+  .logo { flex: none; order: 1; font: 600 26px Bahnschrift, "Segoe UI", sans-serif; }
+  .logo img { display: block; width: 46px; filter: brightness(0) invert(1); }
   .name { flex: 1; min-width: 0; }
   .name div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .title { font-size: 18px; font-weight: 600; line-height: 1.2; }
-  .sub { font-size: 13px; color: #979fc6; }
-  .more { font-size: 22px; color: #6a76b0; }
-  .row { flex: 1; max-height: 34px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border: 1px solid #2f3660;
-         border-radius: 9px; background: linear-gradient(#20264a, #151a33); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .title { font-size: 21px; font-weight: 700; line-height: 25px; }
+  .sub { font-size: 14px; line-height: 18px; }
+  .more { order: 2; font-size: 26px; line-height: 1; }
+  .row { flex: 1; max-height: 34px; display: flex; align-items: center; gap: 10px; margin: 0 6px; padding: 0 8px; font-size: 15px; font-variant-numeric: tabular-nums; }
   .row b { flex: 1; font-weight: 600; }
-  .row span { color: #c3caf0; }
-  .next { border-color: #4aa3ff; background: linear-gradient(135deg, #1d4a9c, #4a2f9c); }
-  .next span { color: #fff; }
+  .row span { color: #a3a3ab; }
+  .row span:last-child { width: 46px; text-align: right; font: 600 18px Bahnschrift, "Segoe UI", sans-serif; color: #fff; }
+  .row + .row { box-shadow: 0 -1px #2c2c30; }
+  .next { border-radius: 10px; background: #fff; color: #0f0f11; }
+  .next span, .next span:last-child { color: #0f0f11; }
+  .next + .row { box-shadow: none; }
 </style>
 <script>
 // Data: services/sports.rs. Shows the sessions that are left of the next weekend; a tap goes on to the one after.

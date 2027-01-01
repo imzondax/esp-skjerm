@@ -2,20 +2,22 @@
 <html lang="nb">
 <meta charset="utf-8">
 <style>
-  body { margin: 0; width: 320px; height: 240px; box-sizing: border-box; padding: 10px; display: grid; gap: 10px;
-         grid-template: 1fr 78px / 1fr 1fr; background: linear-gradient(160deg, #11173a, #090b1a 60%, #0d1436); color: #fff; font-family: "Segoe UI", sans-serif; }
+  body { margin: 0; width: 320px; height: 240px; box-sizing: border-box; padding: 8px; display: grid; gap: 8px;
+         grid-template: minmax(0, 1fr) 74px / 1fr 1fr; background: #0f0f11; color: #fff; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; }
   .card { box-sizing: border-box; min-width: 0; padding: 9px 12px 12px; display: flex; flex-direction: column; justify-content: space-between;
-          border: 1px solid #2f3660; border-radius: 14px; background: linear-gradient(#20264a, #151a33); }
-  .wide { grid-column: span 2; }
+          border-radius: 16px; background: #1e1e21; }
+  .wide { grid-column: span 2; padding-bottom: 11px; }
   .row { display: flex; justify-content: space-between; align-items: baseline; }
-  .name { font-size: 17px; font-weight: 600; color: #aab2d8; }
-  .temp { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  b { font-size: 48px; line-height: 1; font-variant-numeric: tabular-nums; }
-  .wide b { font-size: 34px; }
-  small { font-size: .55em; font-weight: 600; color: #aab2d8; }
-  #gb { font-size: 17px; color: #aab2d8; }
-  .bar { height: 10px; border-radius: 5px; background: #0d1128; overflow: hidden; }
-  .bar div { height: 100%; width: 0; border-radius: 5px; background: linear-gradient(90deg, #3b9dff, #8f55fa); }
+  .name { font-size: 16px; font-weight: 600; color: #a3a3ab; }
+  .temp { font: 600 19px Bahnschrift, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+  b { font: 600 62px/62px Bahnschrift, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -2px; white-space: nowrap; }
+  .wide b { font-size: 34px; line-height: 34px; letter-spacing: -1px; }
+  small { font-size: .38em; letter-spacing: 0; color: #a3a3ab; }
+  #gb { font-size: 15px; color: #a3a3ab; }
+  /* A meter of small bars: the fill shows through the gaps of the mask. */
+  .bar { height: 18px; background: #37373c; -webkit-mask: repeating-linear-gradient(90deg, #000 0 4px, #0000 4px 7px); }
+  .wide .bar { height: 16px; }
+  .bar div { height: 100%; width: 0; background: #1fd6a8; }
 </style>
 <div class="card"><div class="row"><span class="name">CPU</span><span class="temp" id="cputemp"></span></div><b id="cpu">–</b><div class="bar"><div id="cpubar"></div></div></div>
 <div class="card"><div class="row"><span class="name">GPU</span><span class="temp" id="gputemp"></span></div><b id="gpu">–</b><div class="bar"><div id="gpubar"></div></div></div>
@@ -32,7 +34,7 @@ function load(id, percent) {
 }
 function temp(id, degrees) {
   $(id).textContent = degrees == null ? '– °C' : `${Math.round(degrees)} °C`;
-  $(id).style.color = degrees == null ? '#979fc6' : color(degrees, 80, 90);
+  $(id).style.color = degrees == null ? '#a3a3ab' : color(degrees, 80, 90);
 }
 async function draw() {
   let d = {};

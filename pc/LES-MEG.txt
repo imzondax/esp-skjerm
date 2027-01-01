@@ -29,15 +29,20 @@ Flytter du mappen, må du krysse av på nytt.
 Lukker du vinduet, kan du la programmet kjøre i bakgrunnen. Klikk på ikonet ved klokka (kanskje bak pilen ^)
 eller start programmet på nytt for å få vinduet tilbake. Høyreklikk på ikonet for å avslutte.
 
-Klokke: velg side 10-klokke, og velg nedtelling i listen til høyre. Siden får tema etter dagen, for eksempel
+Klokke: velg siden Klokke, og velg nedtelling i listen til høyre. Siden får tema etter dagen, for eksempel
 jul, påske eller 17. mai.
 
-Vær: velg side 25-vær, og søk etter byen din til høyre.
+Vær: velg siden Vær, og søk etter byen din til høyre.
 
-Nyheter: 45-nyheter viser siste nytt fra Fædrelandsvennen. Trykk på en sak for å åpne den
+Sol: viser soloppgang og solnedgang i Kristiansand.
+
+Fly: er et kart over flyene innen 25 km fra byen du har valgt for været. Vil du ha et annet sted, lagre
+{"name": "Hjemme", "lat": 58.1, "lon": 7.9} som fly.json i mappen %APPDATA%\ESP-skjerm.
+
+Nyheter: viser siste nytt fra Fædrelandsvennen. Trykk på en sak for å åpne den
 i nettleseren på PC-en, og øverst for flere.
 
-Sport: 50-sports viser neste kamp for Manchester United, UFC og Formel 1. 55-formel1 viser alle
+Sport: viser neste kamp for Manchester United, UFC og Formel 1. Siden Formel 1 viser alle
 øktene; trykk på skjermen for neste løpshelg. "Oppdater nå" står til høyre i vinduet.
 
 Språk: velg norsk eller engelsk under "Innstillinger".

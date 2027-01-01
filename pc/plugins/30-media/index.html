@@ -2,37 +2,32 @@
 <html lang="nb">
 <meta charset="utf-8">
 <style>
-  body { margin: 0; width: 320px; height: 240px; box-sizing: border-box; padding: 12px; display: flex;
-         flex-direction: column; background: linear-gradient(160deg, #11173a, #090b1a 60%, #0d1436); color: #fff; font-family: "Segoe UI", sans-serif; }
-  #title, #artist { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .head { display: flex; align-items: center; gap: 12px; }
+  body { margin: 0; width: 320px; height: 240px; box-sizing: border-box; padding: 10px; display: flex;
+         flex-direction: column; background: #0f0f11; color: #fff; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; }
+  .head { display: flex; align-items: center; gap: 12px; height: 78px; }
   .head > div { min-width: 0; }
-  .head svg { flex: none; width: 30px; height: 30px; padding: 10px; border-radius: 12px; fill: url(#g); stroke: none;
-              background: linear-gradient(135deg, #1d3f86, #2c2a78); }
-  #art { flex: none; width: 50px; height: 50px; border-radius: 12px; object-fit: cover; }
+  .head svg { flex: none; box-sizing: border-box; width: 78px; height: 78px; padding: 20px; border-radius: 14px; fill: #fff; background: #e8356d; }
+  #art { flex: none; width: 78px; height: 78px; border-radius: 14px; object-fit: cover; }
   [hidden] { display: none !important; }
-  #title { font-size: 21px; font-weight: 600; line-height: 1.25; }
-  #artist { font-size: 16px; color: #979fc6; min-height: 22px; }
-  .bar { height: 8px; border-radius: 4px; background: #262b4a; margin-top: 8px; overflow: hidden; }
-  #bar { height: 100%; width: 0; border-radius: 4px; background: linear-gradient(90deg, #3b9dff, #8f55fa); }
-  .time { display: flex; justify-content: space-between; font-size: 14px; color: #979fc6; margin: 2px 0 6px;
-          font-variant-numeric: tabular-nums; min-height: 19px; }
+  #title { font-size: 20px; font-weight: 600; line-height: 25px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  #artist { font-size: 15px; line-height: 20px; color: #a3a3ab; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .time { display: flex; align-items: center; gap: 8px; height: 24px; font: 600 14px Bahnschrift, "Segoe UI", sans-serif; color: #a3a3ab; font-variant-numeric: tabular-nums; }
+  .bar { flex: 1; height: 6px; border-radius: 3px; background: #37373c; overflow: hidden; }
+  #bar { height: 100%; width: 0; border-radius: 3px; background: #fff; }
   .deck { flex: 1; display: grid; gap: 8px; grid-template: 1fr 1fr / repeat(3, 1fr); }
-  button { border: 1px solid #2f3660; border-radius: 12px; background: linear-gradient(#20264a, #151a33); padding: 0; }
-  [data-btn=play_pause] { border: 2px solid transparent; background: linear-gradient(#17285c, #1b1f4a) padding-box,
-                          linear-gradient(135deg, #3b9dff, #8f55fa) border-box; }
-  button:active { border-color: #4aa3ff; background: linear-gradient(135deg, #1d4a9c, #4a2f9c); }
-  .deck svg { width: 28px; height: 28px; fill: #fff; stroke: #fff; vertical-align: middle; }
+  button { border: 0; border-radius: 16px; background: #1e1e21; color: #fff; padding: 0; }
+  [data-btn=play_pause] { background: #fff; color: #0f0f11; }
+  button:active { background: #e8356d; color: #fff; }
+  .deck svg { width: 30px; height: 30px; fill: currentColor; stroke: currentColor; vertical-align: middle; }
   .deck button:nth-child(n+4) svg { width: 24px; height: 24px; }
   .line { fill: none; stroke-width: 2; stroke-linecap: round; }
 </style>
 <div class="head">
   <img id="art" alt="" hidden>
-  <svg id="note" viewBox="0 0 24 24"><linearGradient id="g" x2="1" y2="1"><stop stop-color="#45a5ff"/><stop offset="1" stop-color="#a04dff"/></linearGradient><path d="M8 5l13-3v14.500a3.500 3 0 1 1-2-2.700V7l-9 2v10.500a3.500 3 0 1 1-2-2.700z"/></svg>
+  <svg id="note" viewBox="0 0 24 24"><path d="M8 5l13-3v14.500a3.500 3 0 1 1-2-2.700V7l-9 2v10.500a3.500 3 0 1 1-2-2.700z"/></svg>
   <div><div id="title"></div><div id="artist"></div></div>
 </div>
-<div class="bar"><div id="bar"></div></div>
-<div class="time"><span id="position"></span><span id="length"></span></div>
+<div class="time"><span id="position"></span><div class="bar"><div id="bar"></div></div><span id="length"></span></div>
 <div class="deck">
   <button data-btn="previous" data-media="Previous" aria-label="Forrige" data-en="Previous"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM19 5v14L9 12z"/></svg></button>
   <button data-btn="play_pause" data-media="PlayPause" aria-label="Spill/pause" data-en="Play/pause"><svg viewBox="0 0 24 24"><path id="play" d="M7 4v16l13-8z"/></svg></button>

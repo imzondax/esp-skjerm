@@ -1,26 +1,25 @@
 //! Colours, fonts, pictures and the few widgets egui doesn't have. Pictures come from assets/make_assets.py.
 
 use eframe::egui::{
-    self, Color32, ColorImage, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Pos2, Rect, RichText, Sense,
-    Stroke, StrokeKind, TextureFilter, TextureHandle, TextureId, TextureOptions, Ui, Vec2, epaint::RectShape, pos2, vec2,
+    self, Color32, ColorImage, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Rect, RichText, Sense,
+    Stroke, StrokeKind, TextureFilter, TextureHandle, TextureId, TextureOptions, Ui, Vec2, pos2, vec2,
 };
 
-pub const TEXT: Color32 = Color32::from_rgb(0xDD, 0xE1, 0xF7);
-pub const MUTED: Color32 = Color32::from_rgb(0x97, 0x9F, 0xC6);
-pub const ACCENT: Color32 = Color32::from_rgb(0x3B, 0x9D, 0xFF);
-pub const PURPLE: Color32 = Color32::from_rgb(0x8F, 0x55, 0xFA);
-pub const BORDER: Color32 = Color32::from_rgb(0x26, 0x2D, 0x52);
-pub const GOOD: Color32 = Color32::from_rgb(0x1F, 0xD1, 0x55);
-pub const BAD: Color32 = Color32::from_rgb(0xFF, 0x6B, 0x7E);
-const PILL: Color32 = Color32::from_rgb(0x1D, 0x22, 0x40);
-const PILL_HOVER: Color32 = Color32::from_rgb(0x2A, 0x31, 0x5C);
-const WELL: Color32 = Color32::from_rgb(0x0C, 0x0F, 0x20);
+// The window has no colours of its own: white is what is on or pressed, and the colours belong to the pages.
+pub const TEXT: Color32 = Color32::from_rgb(0xF4, 0xF4, 0xF5);
+pub const MUTED: Color32 = Color32::from_rgb(0xA3, 0xA3, 0xAB);
+pub const BACK: Color32 = Color32::from_rgb(0x0F, 0x0F, 0x11);
+pub const PANEL: Color32 = Color32::from_rgb(0x19, 0x19, 0x1C);
+pub const PILL: Color32 = Color32::from_rgb(0x28, 0x28, 0x2C);
+pub const BORDER: Color32 = Color32::from_rgb(0x2E, 0x2E, 0x33);
+pub const GOOD: Color32 = Color32::from_rgb(0x35, 0xD6, 0x7F);
+pub const BAD: Color32 = Color32::from_rgb(0xFF, 0x6B, 0x5E);
+const PILL_HOVER: Color32 = Color32::from_rgb(0x38, 0x38, 0x3E);
 
 /// Same order as ICONS in assets/make_assets.py.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Icon {
     Logo,
-    Layers,
     Clock,
     Monitor,
     Music,
@@ -30,10 +29,8 @@ pub enum Icon {
     Plus,
     Windows,
     Gear,
-    Shown,
-    Wrench,
     Log,
-    Globe,
+    Cloud,
     Refresh,
     Sun,
     Up,
@@ -50,41 +47,22 @@ pub enum Icon {
     Trash,
     Trophy,
     Flag,
+    Plane,
 }
 
 #[derive(Clone, Copy)]
 pub struct Art {
     icons: TextureId,
-    pub background: TextureId,
-    pub waves: TextureId,
-    /// Left to right, blue to purple.
-    accent: TextureId,
-    /// Top to bottom.
-    card: TextureId,
 }
 
-/// The handles must be kept, or the textures are freed.
-pub fn load(ctx: &egui::Context) -> (Art, Vec<TextureHandle>) {
+/// The handle must be kept, or the texture is freed.
+pub fn load(ctx: &egui::Context) -> (Art, TextureHandle) {
     apply(ctx);
-    let mut handles = Vec::new();
-    let mut add = |name: &str, image: ColorImage, options| {
-        handles.push(ctx.load_texture(name, image, options));
-        handles.last().unwrap().id()
-    };
-    let png = |bytes| {
-        let image = image::load_from_memory(bytes).expect("bundled picture").to_rgba8();
-        ColorImage::from_rgba_unmultiplied([image.width() as usize, image.height() as usize], &image)
-    };
+    let image = image::load_from_memory(include_bytes!("../../assets/icons.png")).expect("bundled picture").to_rgba8();
+    let image = ColorImage::from_rgba_unmultiplied([image.width() as usize, image.height() as usize], &image);
     let small = TextureOptions { mipmap_mode: Some(TextureFilter::Linear), ..TextureOptions::LINEAR };
-    let two = |size, a, b| ColorImage::new(size, vec![a, b]);
-    let art = Art {
-        icons: add("icons", png(include_bytes!("../../assets/icons.png")), small),
-        background: add("background", png(include_bytes!("../../assets/background.png")), TextureOptions::LINEAR),
-        waves: add("waves", png(include_bytes!("../../assets/waves.png")), TextureOptions::LINEAR),
-        accent: add("accent", two([2, 1], ACCENT, PURPLE), TextureOptions::LINEAR),
-        card: add("card", two([1, 2], Color32::from_rgb(0x12, 0x17, 0x32), Color32::from_rgb(0x0A, 0x0D, 0x1E)), TextureOptions::LINEAR),
-    };
-    (art, handles)
+    let handle = ctx.load_texture("icons", image, small);
+    (Art { icons: handle.id() }, handle)
 }
 
 fn apply(ctx: &egui::Context) {
@@ -108,20 +86,20 @@ fn apply(ctx: &egui::Context) {
         }
         let v = &mut style.visuals;
         v.panel_fill = Color32::TRANSPARENT;
-        v.window_fill = Color32::from_rgb(0x14, 0x19, 0x34);
+        v.window_fill = PANEL;
         v.window_stroke = Stroke::new(1.0, BORDER);
         v.menu_corner_radius = CornerRadius::same(12);
-        v.extreme_bg_color = WELL;
-        v.selection.bg_fill = Color32::from_rgb(0x2B, 0x7B, 0xF5);
-        v.selection.stroke = Stroke::new(1.0, Color32::WHITE);
+        v.extreme_bg_color = BACK;
+        v.selection.bg_fill = Color32::WHITE;
+        v.selection.stroke = Stroke::new(1.0, BACK);
         v.slider_trailing_fill = true;
         v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, BORDER);
         v.widgets.noninteractive.fg_stroke.color = TEXT;
         let look = [
-            (&mut v.widgets.inactive, PILL, BORDER, TEXT),
-            (&mut v.widgets.hovered, PILL_HOVER, ACCENT, Color32::WHITE),
-            (&mut v.widgets.active, PILL_HOVER, PURPLE, Color32::WHITE),
-            (&mut v.widgets.open, PILL_HOVER, ACCENT, Color32::WHITE),
+            (&mut v.widgets.inactive, PILL, PILL, TEXT),
+            (&mut v.widgets.hovered, PILL_HOVER, PILL_HOVER, Color32::WHITE),
+            (&mut v.widgets.active, PILL_HOVER, Color32::WHITE, Color32::WHITE),
+            (&mut v.widgets.open, PILL_HOVER, PILL_HOVER, Color32::WHITE),
         ];
         for (w, fill, border, text) in look {
             w.weak_bg_fill = fill;
@@ -149,8 +127,6 @@ pub fn chevron(ui: &Ui, rect: Rect, visuals: &egui::style::WidgetVisuals, _: boo
     ui.painter().line(vec![c + vec2(-4.0, -2.0), c + vec2(0.0, 2.0), c + vec2(4.0, -2.0)], stroke);
 }
 
-pub const FULL: Rect = Rect { min: Pos2::ZERO, max: Pos2 { x: 1.0, y: 1.0 } };
-
 impl Art {
     pub fn icon(&self, icon: Icon, size: f32) -> egui::Image<'static> {
         let (column, row) = ((icon as u8 % 8) as f32, (icon as u8 / 8) as f32);
@@ -161,36 +137,33 @@ impl Art {
         egui::Image::new((self.icons, Vec2::splat(size))).uv(Rect::from_min_max(min, max))
     }
 
-    pub fn button(&self, icon: Icon, text: &str) -> egui::Button<'static> {
-        egui::Button::image_and_text(self.icon(icon, 18.0), text.to_owned()).min_size(vec2(0.0, 36.0)).corner_radius(12)
+    /// A picture on a square in the page's own colour.
+    pub fn tile(&self, ui: &Ui, rect: Rect, icon: Icon, color: Color32) {
+        ui.painter().rect_filled(rect, rect.width() * 0.3, color);
+        self.icon(icon, rect.width()).paint_at(ui, rect.shrink(rect.width() * 0.2));
     }
 
-    /// The filled blue button.
-    pub fn primary(&self, ui: &mut Ui, icon: Icon, text: &str) -> egui::Response {
-        let back = ui.painter().add(egui::Shape::Noop);
-        let clear = Color32::TRANSPARENT;
-        let label = RichText::new(text).color(Color32::WHITE);
-        let button = egui::Button::image_and_text(self.icon(icon, 18.0), label).min_size(vec2(0.0, 36.0)).corner_radius(12);
-        let response = ui.add(button.fill(clear).stroke(Stroke::NONE));
-        // Only the blue half of the gradient, as white text is hard to read on the purple.
-        let uv = Rect::from_min_max(Pos2::ZERO, pos2(0.6, 1.0));
-        let tint = if response.hovered() { Color32::WHITE } else { Color32::from_gray(225) };
-        ui.painter().set(back, RectShape::filled(response.rect, 12, tint).with_texture(self.accent, uv));
-        response
+    pub fn button(&self, icon: Icon, text: &str) -> egui::Button<'static> {
+        egui::Button::image_and_text(self.icon(icon, 18.0), text.to_owned()).min_size(vec2(0.0, 36.0)).corner_radius(18)
+    }
+
+    /// The filled white button, also for something that is on.
+    pub fn white(&self, icon: Icon, text: &str) -> egui::Button<'static> {
+        let label = RichText::new(text).color(BACK);
+        egui::Button::image_and_text(self.icon(icon, 18.0).tint(BACK), label).min_size(vec2(0.0, 36.0)).corner_radius(18).fill(Color32::WHITE)
     }
 
     /// A button that fills up from the left; `part` goes from 0 to 1.
     pub fn filling(&self, ui: &mut Ui, icon: Icon, text: &str, part: f32) -> egui::Response {
         let (back, fill) = (ui.painter().add(egui::Shape::Noop), ui.painter().add(egui::Shape::Noop));
-        let response = ui.add(self.button(icon, text).fill(Color32::TRANSPARENT));
+        let response = ui.add(self.button(icon, text).fill(Color32::TRANSPARENT).stroke(Stroke::NONE));
         let rect = response.rect;
         let color = if response.hovered() { PILL_HOVER } else { PILL };
-        ui.painter().set(back, RectShape::filled(rect, 12, color));
+        ui.painter().set(back, egui::Shape::rect_filled(rect, 18, color));
         // Cutting off a full button keeps the round corners right at every width.
         let done = rect.with_max_x(rect.left() + rect.width() * part.clamp(0.0, 1.0));
-        let tint = Color32::from_gray(190); // keeps the white text readable
-        let shape = RectShape::filled(rect, 12, tint).with_texture(self.accent, FULL);
-        ui.painter().with_clip_rect(done.intersect(ui.clip_rect())).set(fill, shape);
+        let grey = Color32::from_gray(0x62); // keeps the white text readable
+        ui.painter().with_clip_rect(done.intersect(ui.clip_rect())).set(fill, egui::Shape::rect_filled(rect, 18, grey));
         response
     }
 
@@ -201,32 +174,20 @@ impl Art {
             response.mark_changed();
         }
         response.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, *on, name));
+        let part = ui.ctx().animate_bool(response.id, *on);
         let painter = ui.painter();
-        if *on {
-            painter.add(RectShape::filled(rect, 11, Color32::WHITE).with_texture(self.accent, FULL));
-        } else {
-            painter.rect_filled(rect, 11, PILL_HOVER);
-        }
+        painter.rect_filled(rect, 11, PILL_HOVER.lerp_to_gamma(Color32::WHITE, part));
         if response.has_focus() || response.hovered() {
             painter.rect_stroke(rect, 11, Stroke::new(1.0, Color32::WHITE), StrokeKind::Outside);
         }
-        let x = if *on { rect.right() - 11.0 } else { rect.left() + 11.0 };
-        painter.circle_filled(pos2(x, rect.center().y), 8.0, Color32::WHITE);
+        let x = egui::lerp(rect.left() + 11.0..=rect.right() - 11.0, part);
+        painter.circle_filled(pos2(x, rect.center().y), 8.0, Color32::WHITE.lerp_to_gamma(BACK, part));
         response
     }
 
     /// A rounded box; returns the room inside it.
     pub fn card(&self, ui: &Ui, rect: Rect) -> Rect {
-        let painter = ui.painter();
-        painter.add(RectShape::filled(rect, 20, Color32::WHITE).with_texture(self.card, FULL));
-        painter.rect_stroke(rect, 20, Stroke::new(1.0, BORDER), StrokeKind::Inside);
+        ui.painter().rect_filled(rect, 20, PANEL);
         rect.shrink(18.0)
-    }
-
-    /// The row that is selected.
-    pub fn glow(&self, ui: &Ui, rect: Rect) {
-        let tint = Color32::from_rgba_unmultiplied(110, 130, 255, 150);
-        let uv = Rect::from_min_max(Pos2::ZERO, pos2(0.4, 1.0));
-        ui.painter().add(RectShape::filled(rect, 12, tint).with_texture(self.accent, uv));
     }
 }

@@ -8,102 +8,124 @@
 <meta property="og:image" content="https://imzondax.github.io/esp-skjerm/docs/window-simrig.png">
 <link rel="icon" href="docs/logo.png">
 <style>
-  :root { --bg: #090b1a; --card: #151a33; --line: #2f3660; --text: #f2f4ff; --muted: #a9b1d6; --blue: #6db4ff; --scale: 1.4; }
+  :root { --bg: #0f0f11; --card: #19191c; --pill: #28282c; --line: #2e2e33; --text: #f4f4f5; --muted: #a3a3ab; --scale: 1.8; }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; color-scheme: dark; }
-  body { margin: 0; color: var(--text); font: 17px/1.6 "Segoe UI", system-ui, sans-serif;
-         background: var(--bg) linear-gradient(170deg, #162054, #0b0e22 640px, var(--bg) 900px) no-repeat; }
-  main, header, footer { width: min(1120px, 100% - 40px); margin: 0 auto; }
-  h1, h2 { line-height: 1.12; letter-spacing: -.02em; text-wrap: balance; margin: 0 0 18px; }
-  h1 { font-size: clamp(36px, 5vw, 56px); font-weight: 650; }
-  h2 { font-size: clamp(27px, 3.4vw, 36px); font-weight: 650; }
-  p { margin: 0 0 16px; max-width: 62ch; }
-  a { color: var(--blue); text-underline-offset: 3px; }
-  :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
-  header { display: flex; align-items: center; gap: 24px; padding: 20px 0; }
+  body { margin: 0; overflow-x: hidden; color: var(--text); background: var(--bg); font: 17px/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  main, header, footer { width: min(1160px, 100% - 40px); margin: 0 auto; }
+  h1, h2, h3 { margin: 0; font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; font-weight: 600; letter-spacing: -.035em; text-wrap: balance; }
+  h1 { font-size: clamp(42px, 7vw, 84px); line-height: 1; }
+  h2 { font-size: clamp(32px, 4.6vw, 54px); line-height: 1.05; }
+  h3 { font-size: 24px; line-height: 1.2; letter-spacing: -.02em; }
+  p { margin: 0; max-width: 60ch; color: var(--muted); }
+  a { color: var(--text); text-underline-offset: 4px; }
+  :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  code { font-family: "Cascadia Code", Consolas, monospace; font-size: .9em; }
+  section { padding: 76px 0; }
+
+  header { display: flex; align-items: center; gap: 6px; padding: 18px 0; }
   header b { display: flex; align-items: center; gap: 10px; margin-right: auto; font-size: 18px; }
-  header a { color: var(--text); text-decoration: none; }
-  header a:hover { text-decoration: underline; }
-  section { padding: 72px 0; }
-  .hero { display: grid; grid-template-columns: 1fr auto; gap: 56px; align-items: center; padding: 48px 0 72px; }
-  .hero p { font-size: 19px; color: #d5daf5; }
-  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 28px 0 20px; }
-  .actions a { padding: 12px 20px; border: 1px solid var(--line); border-radius: 12px; color: #fff; font-weight: 600;
-               text-decoration: none; background: var(--card); }
-  .actions a:hover { border-color: var(--blue); }
-  .actions a:first-child { border-color: transparent; background: linear-gradient(120deg, #1b6fd6, #7441dc); }
-  .hero .small, .small { font-size: 15px; color: var(--muted); }
+  header a { padding: 8px 14px; border-radius: 20px; font-size: 15px; text-decoration: none; transition: background .2s; }
+  header a:hover { background: var(--pill); }
+
+  .hero { display: grid; justify-items: center; padding: 64px 0 40px; text-align: center; }
+  .hero h1 { max-width: 12ch; }
+  .hero p { margin-top: 24px; font-size: 19px; text-wrap: balance; }
+  .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 30px 0 0; }
+  .actions a { padding: 12px 22px; border-radius: 26px; background: var(--pill); font-weight: 600; text-decoration: none; transition: background .2s, scale .2s; }
+  .actions a:hover { background: #38383e; }
+  .actions a:active { scale: .97; }
+  .actions a:first-child { background: #fff; color: #0f0f11; }
+  .actions a:first-child:hover { background: #dcdce0; }
+  .hero .small, .small { margin-top: 16px; font-size: 15px; }
 
   /* The display. The pages inside are always 320 x 240. */
-  .demo { width: calc(320px * var(--scale) + 36px); }
-  .device { padding: 17px; border: 1px solid #3a4272; border-radius: 26px; background: linear-gradient(150deg, #242a49, #0d1022);
-            box-shadow: 0 30px 70px #0009; }
-  .screen { position: relative; overflow: hidden; width: calc(320px * var(--scale)); height: calc(240px * var(--scale));
-            border-radius: 8px; background: #000; }
-  .screen iframe { position: absolute; inset: 0 auto auto 0; width: 320px; height: 240px; border: 0;
-                   scale: var(--scale); transform-origin: 0 0; }
-  .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 18px 0 10px; }
-  .tabs button { padding: 8px 13px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--muted);
-                 font: inherit; font-size: 15px; cursor: pointer; }
+  .demo { width: 100%; margin-top: 56px; padding: 48px 0 32px; border-radius: 32px; display: grid; justify-items: center;
+          background: radial-gradient(#37373d 1px, #0000 1.4px) center / 24px 24px var(--card); }
+  .device { padding: 20px; border: 1.5px solid #42424a; border-radius: 38px; background: #000; }
+  .screen { position: relative; overflow: hidden; width: calc(320px * var(--scale)); height: calc(240px * var(--scale)); border-radius: 18px; background: #0f0f11; }
+  .screen iframe { position: absolute; inset: 0 auto auto 0; width: 320px; height: 240px; border: 0; scale: var(--scale); transform-origin: 0 0; }
+  .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin: 26px 12px 12px; padding: 5px; border-radius: 26px; background: var(--bg); }
+  .tabs button { padding: 7px 16px; border: 0; border-radius: 20px; background: none; color: var(--muted); font: inherit; font-size: 15px; cursor: pointer; transition: background .25s, color .25s; }
   .tabs button:hover { color: #fff; }
-  .tabs [aria-pressed=true] { border-color: var(--line); background: var(--card); color: #fff; }
-  #said { min-height: 1.6em; margin: 0 auto; text-align: center; font-size: 15px; color: var(--muted); }
+  .tabs [aria-pressed=true] { background: #fff; color: #0f0f11; }
+  #said { min-height: 1.6em; margin: 0; padding: 0 12px; font-size: 15px; }
 
-  .shot { display: block; width: 100%; height: auto; margin-top: 28px; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 24px 60px #0008; }
-  .notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin: 32px 0 0; }
-  .notes dt { font-weight: 650; }
-  .notes dd { margin: 4px 0 0; color: var(--muted); }
-  .screens { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px 24px; margin-top: 32px; }
-  figure { margin: 0; }
-  .screens img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; }
-  figcaption { margin-top: 10px; font-size: 15px; line-height: 1.5; color: var(--muted); }
-  figcaption b { display: block; font-size: 17px; color: var(--text); }
-  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
+  .top { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 56px; align-items: end; margin-bottom: 40px; }
+  .shot { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 20px; }
+  .notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; margin: 36px 0 0; }
+  .notes dt { font-size: 19px; font-weight: 600; }
+  .notes dd { margin: 6px 0 0; color: var(--muted); }
+
+  /* Each page on its own colour, the same as in the program. */
+  .pages { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; }
+  figure { grid-column: span 2; margin: 0; padding: 26px 26px 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 28px; background: var(--color); }
+  figure:nth-child(-n+2), figure:nth-child(n+6) { grid-column: span 3; }
+  figure:nth-child(6) { grid-column: span 6; flex-direction: row; align-items: center; gap: 48px; padding-bottom: 0; }
+  figcaption { flex: 1; margin-bottom: 24px; line-height: 1.5; }
+  figcaption h3 { margin-bottom: 4px; }
+  figure img { display: block; width: 100%; height: auto; margin-bottom: -14px; border: 8px solid #000; border-radius: 24px; transition: translate .45s cubic-bezier(.2, .8, .2, 1); }
+  figure:nth-child(6) img { width: 46%; margin-top: 0; }
+  figure:hover img { translate: 0 -8px; }
+
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
   .split > * { min-width: 0; }
-  pre { margin: 0; padding: 20px; overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: #0d1124;
-        font: 14px/1.65 "Cascadia Code", Consolas, monospace; }
-  code { font-family: "Cascadia Code", Consolas, monospace; font-size: .92em; }
-  ol { margin: 0; padding-left: 22px; }
-  li { margin-bottom: 10px; padding-left: 6px; }
-  footer { padding: 28px 0 48px; border-top: 1px solid var(--line); color: var(--muted); font-size: 15px; }
-  @media (max-width: 1000px) {
-    .hero, .split { grid-template-columns: minmax(0, 1fr); gap: 40px; }
-    .demo { margin: 0 auto; }
-    .screens { grid-template-columns: repeat(2, 1fr); }
+  .split p { margin-top: 18px; }
+  pre { margin: 0; padding: 26px; overflow-x: auto; border-radius: 24px; background: var(--card); font: 14px/1.7 "Cascadia Code", Consolas, monospace; }
+  ol { margin: 26px 0 0; padding: 0; list-style: none; counter-reset: step; }
+  li { position: relative; padding: 18px 0 18px 52px; border-top: 1px solid var(--line); counter-increment: step; }
+  li::before { content: counter(step); position: absolute; left: 0; top: 17px; width: 30px; border-radius: 15px; background: #fff; color: #0f0f11; text-align: center; font-weight: 600; line-height: 30px; }
+
+  footer { padding: 40px 0 0; border-top: 1px solid var(--line); font-size: 15px; }
+  footer > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px 40px; }
+  footer nav { display: flex; gap: 22px; }
+  .word { margin: 48px 0 -.16em; font: 700 min(18.5vw, 240px)/1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.06em; text-align: center; white-space: nowrap; color: var(--pill); }
+
+  @media (max-width: 900px) {
+    :root { --scale: 1.4; }
+    .top, .split { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+    .pages { grid-template-columns: 1fr 1fr; }
+    figure, figure:nth-child(n) { grid-column: span 1; flex-direction: column; align-items: stretch; gap: 0; }
+    figure:nth-child(6) img { width: 100%; }
   }
   @media (max-width: 640px) {
-    :root { --scale: 1; }
+    :root { --scale: .9; }
     body { font-size: 16px; }
-    section { padding: 48px 0; }
-    .hero { padding: 24px 0 48px; }
-    .demo { width: 338px; }
-    .device { padding: 8px; border-radius: 18px; }
-    .notes, .screens { grid-template-columns: 1fr; gap: 24px; }
+    section { padding: 52px 0; }
+    .hero { padding: 32px 0 24px; }
+    .demo { margin-top: 40px; padding: 24px 0 20px; }
+    .device { padding: 9px; border-radius: 24px; }
+    .pages, .notes { grid-template-columns: 1fr; gap: 14px; }
     header a:not(:last-child) { display: none; }
   }
-  @media (max-width: 379px) { :root { --scale: .8; } .demo { width: 274px; } }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  /* Parts glide in as they are reached, where the browser can do it without a script. */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      figure, .shot, .notes div, pre, li { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 45%; }
+      @keyframes rise { from { opacity: 0; transform: translateY(36px); } }
+    }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, ::before { transition: none !important; } }
 </style>
 
 <header>
-  <b><img src="docs/logo.png" alt="" width="34" height="34">ESP-skjerm</b>
+  <b><img src="docs/logo.png" alt="" width="32" height="32">ESP-skjerm</b>
   <a href="#program">The program</a>
+  <a href="#pages">Pages</a>
   <a href="#make">Make a page</a>
   <a href="https://github.com/imzondax/esp-skjerm">GitHub</a>
 </header>
 
 <main>
 <section class="hero">
-  <div>
-    <h1>A small touch screen for your PC</h1>
-    <p>ESP-skjerm turns a 2.8-inch ESP32 board into an extra screen for music, sports, PC load and shortcut buttons.
-       Every screen is an HTML page, so you can make your own.</p>
-    <div class="actions">
-      <a href="https://github.com/imzondax/esp-skjerm/releases/latest/download/esp-skjerm-windows.zip">Download for Windows</a>
-      <a href="https://github.com/imzondax/esp-skjerm">See the code</a>
-    </div>
-    <p class="small">Free. Made for one board, the NiceMCU-32S-DEV 2.8" IPS. In English and Norwegian.</p>
+  <h1>A small touch screen for your PC</h1>
+  <p>ESP-skjerm turns a 2.8-inch ESP32 board into an extra screen for music, sports, PC load and shortcut buttons.
+     Every screen is an HTML page, so you can make your own.</p>
+  <div class="actions">
+    <a href="https://github.com/imzondax/esp-skjerm/releases/latest/download/esp-skjerm-windows.zip">Download for Windows</a>
+    <a href="https://github.com/imzondax/esp-skjerm">See the code</a>
   </div>
+  <p class="small">Free. Made for one board, the NiceMCU-32S-DEV 2.8" IPS. In English and Norwegian.</p>
   <div class="demo">
     <div class="device"><div class="screen" id="screen"></div></div>
     <div class="tabs" id="tabs" role="group" aria-label="Choose a page"></div>
@@ -112,8 +134,10 @@
 </section>
 
 <section id="program">
-  <h2>You see and control it from Windows</h2>
-  <p>The window shows exactly what is on the display. Click in the preview and it counts as a tap.</p>
+  <div class="top">
+    <h2>You see and control it from Windows</h2>
+    <p>The window shows exactly what is on the display. Click in the preview and it counts as a tap.</p>
+  </div>
   <img class="shot" src="docs/window-simrig.png" width="1200" height="790" loading="lazy"
        alt="The program: a list of pages on the left, a live preview of the sim racing buttons in the middle, and the action for each button on the right.">
   <dl class="notes">
@@ -123,15 +147,15 @@
   </dl>
 </section>
 
-<section>
-  <h2>Some of the pages</h2>
-  <div class="screens">
-    <figure><img src="docs/screen-media.png" width="320" height="240" loading="lazy" alt="Song title, cover, progress and playback buttons"><figcaption><b>Media</b>What is playing, with cover and controls. Works with Spotify, browsers and more.</figcaption></figure>
-    <figure><img src="docs/screen-simrig.png" width="320" height="240" loading="lazy" alt="Nine sim racing buttons, two of them lit"><figcaption><b>Sim rig</b>Nine buttons for racing games. Pit limiter, wipers and lights stay lit until the next tap.</figcaption></figure>
-    <figure><img src="docs/screen-sports.png" width="320" height="240" loading="lazy" alt="The next football match, UFC event and Formula 1 session"><figcaption><b>Sports</b>The next Manchester United match, UFC event and Formula 1 session, in your time zone.</figcaption></figure>
-    <figure><img src="docs/screen-formula1.png" width="320" height="240" loading="lazy" alt="All sessions of a Formula 1 weekend with times"><figcaption><b>Formula 1</b>Every session of the weekend, from practice to the race. Tap for the next one.</figcaption></figure>
-    <figure><img src="docs/screen-pc.png" width="320" height="240" loading="lazy" alt="Three cards: processor and graphics card with load and temperature, and memory"><figcaption><b>PC</b>Processor, graphics card and memory, updated every second.</figcaption></figure>
-    <figure><img src="docs/screen-clock.png" width="320" height="240" loading="lazy" alt="Clock and date with a countdown to Christmas Eve, snow and Christmas trees"><figcaption><b>Clock</b>Counts down to the Norwegian holiday you choose, with a theme to match.</figcaption></figure>
+<section id="pages">
+  <div class="top"><h2>Some of the pages</h2></div>
+  <div class="pages">
+    <figure style="--color: #db2b62"><figcaption><h3>Media</h3>What is playing, with cover and controls. Works with Spotify, browsers and more.</figcaption><img src="docs/screen-media.png" width="640" height="480" loading="lazy" alt="Song title, cover, progress and playback buttons"></figure>
+    <figure style="--color: #6b4de0"><figcaption><h3>Sim rig</h3>Nine buttons for racing games. Pit limiter, wipers and lights stay lit until the next tap.</figcaption><img src="docs/screen-simrig.png" width="640" height="480" loading="lazy" alt="Nine sim racing buttons, one of them lit"></figure>
+    <figure style="--color: #197d41"><figcaption><h3>Sports</h3>The next Manchester United match, UFC event and Formula 1 session, in your time zone.</figcaption><img src="docs/screen-sports.png" width="640" height="480" loading="lazy" alt="The next football match, UFC event and Formula 1 session"></figure>
+    <figure style="--color: #d00600"><figcaption><h3>Formula 1</h3>Every session of the weekend, from practice to the race. Tap for the next one.</figcaption><img src="docs/screen-formula1.png" width="640" height="480" loading="lazy" alt="All sessions of a Formula 1 weekend with times"></figure>
+    <figure style="--color: #0a7d62"><figcaption><h3>PC</h3>Processor, graphics card and memory, updated every second.</figcaption><img src="docs/screen-pc.png" width="640" height="480" loading="lazy" alt="Three cards: processor and graphics card with load and temperature, and memory"></figure>
+    <figure style="--color: #c24618"><figcaption><h3>Clock</h3>Counts down to the Norwegian holiday you choose, with a theme to match.</figcaption><img src="docs/screen-clock.png" width="640" height="480" loading="lazy" alt="Clock and date with a countdown to Christmas Eve, snow and Christmas trees"></figure>
   </div>
 </section>
 
@@ -157,9 +181,9 @@
 </section>
 
 <section>
-  <h2>Share pages as zip files</h2>
+  <div class="top"><h2>Share pages as zip files</h2>
   <p>Import a zip file or a folder from the settings page. It never replaces a page you already have.
-     A page can use the internet and read what your PC shares with it, so import only from people you trust.</p>
+     A page can use the internet and read what your PC shares with it, so import only from people you trust.</p></div>
   <img class="shot" src="docs/window-settings.png" width="1200" height="790" loading="lazy"
        alt="The settings page with plugin import at the top and ESP32 setup below.">
 </section>
@@ -183,7 +207,13 @@
 </section>
 </main>
 
-<footer>Anyone on the same network can send pictures to the board. Use it only on a network you trust.</footer>
+<footer>
+  <div>
+    <p>Anyone on the same network can send pictures to the board. Use it only on a network you trust.</p>
+    <nav aria-label="More"><a href="https://github.com/imzondax/esp-skjerm">GitHub</a><a href="https://github.com/imzondax/esp-skjerm/blob/main/pc/PLUGINS.md">Plugin guide</a></nav>
+  </div>
+  <div class="word" aria-hidden="true">ESP-skjerm</div>
+</footer>
 
 <script>
 // Shows the real plugin pages from pc/plugins with made-up data in place of the program's /api.

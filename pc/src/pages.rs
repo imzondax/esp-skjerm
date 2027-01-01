@@ -71,14 +71,21 @@ pub fn dir() -> PathBuf {
     exe.ancestors().skip(1).map(|dir| dir.join("plugins")).find(|p| p.is_dir()).unwrap_or_else(|| "plugins".into())
 }
 
-/// The name to show. Our own pages have Norwegian folder names.
+/// The name to show. A page that is not ours is called what its folder is called.
 pub fn title(id: &str) -> &str {
     match id {
-        "10-klokke" if english() => "10-clock",
-        "25-vaer" => tr("25-vær", "25-weather"),
-        "45-nyheter" if english() => "45-news",
-        "50-apper" if english() => "50-apps",
-        "55-formel1" if english() => "55-formula",
+        "10-klokke" => tr("Klokke", "Clock"),
+        "15-sol" => tr("Sol", "Sun"),
+        "20-pc" => "PC",
+        "25-vaer" => tr("Vær", "Weather"),
+        "30-media" => "Media",
+        "35-fly" => tr("Fly", "Flights"),
+        "40-simrig" => "Sim rig",
+        "45-nyheter" => tr("Nyheter", "News"),
+        "50-apper" => tr("Apper", "Apps"),
+        "50-sports" => tr("Sport", "Sports"),
+        "55-formel1" => tr("Formel 1", "Formula 1"),
+        "60-plex" => "Plex",
         _ => id,
     }
 }

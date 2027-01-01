@@ -117,7 +117,7 @@ impl App {
         ui.label(tr("ESP-en virker da som før. Du finner programmet igjen som et ikon nede til høyre, ved klokka.", "The ESP32 then works as before. You find the program again as an icon at the bottom right, by the clock."));
         ui.add_space(8.0);
         ui.horizontal(|ui| {
-            if art.primary(ui, Icon::Down, tr("Kjør i bakgrunnen", "Run in the background")).clicked() {
+            if ui.add(art.white(Icon::Down, tr("Kjør i bakgrunnen", "Run in the background"))).clicked() {
                 ui.ctx().send_viewport_cmd(ViewportCommand::Visible(false));
                 ui.close();
             }

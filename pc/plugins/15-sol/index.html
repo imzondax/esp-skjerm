@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="nb">
+<meta charset="utf-8">
+<style>
+  body { margin: 0; width: 320px; height: 240px; position: relative; overflow: hidden; color: #fff; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+  svg { position: absolute; width: 320px; height: 240px; }
+  .row { position: absolute; left: 14px; right: 14px; display: flex; justify-content: space-between; align-items: flex-end; }
+  #top { top: 9px; font-size: 16px; line-height: 21px; font-weight: 600; }
+  #bottom { bottom: 9px; }
+  #bottom :last-child { text-align: right; }
+  .label { font-size: 13px; line-height: 16px; font-weight: 600; }
+  .time { font: 600 38px/38px Bahnschrift, "Segoe UI", sans-serif; letter-spacing: -1px; }
+  #length { font: 600 18px/34px Bahnschrift, "Segoe UI", sans-serif; text-align: center; }
+</style>
+<body>
+<!-- The day from midnight to midnight. The horizon is at 110, and one degree is one pixel. -->
+<svg viewBox="0 0 320 240">
+  <clipPath id="above"><rect width="320" height="110"/></clipPath>
+  <g id="stars" fill="#fff"><circle cx="169" cy="53" r="0.8"/><circle cx="28" cy="43" r="1.2"/><circle cx="52" cy="80" r="1.2"/><circle cx="33" cy="98" r="0.6"/><circle cx="23" cy="45" r="0.8"/><circle cx="218" cy="42" r="0.6"/><circle cx="50" cy="88" r="0.6"/><circle cx="293" cy="49" r="0.6"/><circle cx="302" cy="41" r="1.2"/><circle cx="303" cy="84" r="0.6"/><circle cx="117" cy="39" r="1.2"/><circle cx="72" cy="71" r="0.8"/><circle cx="77" cy="49" r="1.2"/><circle cx="161" cy="57" r="0.6"/><circle cx="301" cy="58" r="0.8"/><circle cx="53" cy="42" r="1.2"/><circle cx="34" cy="60" r="0.8"/><circle cx="276" cy="88" r="0.8"/><circle cx="242" cy="92" r="0.8"/><circle cx="157" cy="65" r="0.6"/><circle cx="128" cy="44" r="1.2"/><circle cx="157" cy="97" r="0.8"/><circle cx="233" cy="70" r="1.2"/><circle cx="41" cy="49" r="1.2"/><circle cx="218" cy="55" r="0.8"/><circle cx="81" cy="96" r="0.8"/></g>
+  <path id="ground" d="M0 110H320V240H0z"/>
+  <path id="under" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="2" stroke-dasharray="3 5"/>
+  <path id="over" fill="#ffd34d" fill-opacity=".45" stroke="#ff9d2e" stroke-width="3" clip-path="url(#above)"/>
+  <circle id="glow" r="20" fill="#ffd34d" fill-opacity=".4"/>
+  <circle id="sun" r="11" stroke-width="3"/>
+</svg>
+<div class="row" id="top"><div>Kristiansand</div><div id="left"></div></div>
+<div class="row" id="bottom">
+  <div><div class="label" data-en="Sunrise">Soloppgang</div><div class="time" id="rise"></div></div>
+  <div><div class="label" data-en="Daylight" style="text-align: center">Dagslys</div><div id="length"></div></div>
+  <div><div class="label" data-en="Sunset">Solnedgang</div><div class="time" id="set"></div></div>
+</div>
+<script>
+const LAT = 58.147, LON = 7.996, MINUTE = 60000;
+const en = window.espLang === 'en', $ = id => document.getElementById(id);
+const sin = d => Math.sin(d * Math.PI / 180), cos = d => Math.cos(d * Math.PI / 180);
+
+// Degrees above the horizon, by the short formula of the Astronomical Almanac.
+function height(ms) {
+  const d = ms / 86400000 - 10957.5; // days since noon on 1 January 2000
+  const g = 357.529 + 0.98560028 * d, l = 280.459 + 0.98564736 * d + 1.915 * sin(g) + 0.02 * sin(2 * g);
+  const right = Math.atan2(cos(23.439) * sin(l), cos(l)) * 180 / Math.PI, up = sin(23.439) * sin(l);
+  const turned = (18.697374558 + 24.06570982441908 * d) * 15 + LON - right;
+  return Math.asin(sin(LAT) * up + cos(LAT) * Math.sqrt(1 - up * up) * cos(turned)) * 180 / Math.PI;
+}
+// The sun is up when its top edge shows, and the air lifts it a little: -0.833 degrees. Both times are rounded down, like MET's.
+function riseAndSet(midnight) {
+  const up = Array.from({ length: 1441 }, (_, m) => height(midnight + m * MINUTE) > -0.833);
+  return [up.indexOf(true) - 1, up.lastIndexOf(true)].map(m => midnight + m * MINUTE);
+}
+// MET Norway says 09:15 and 15:45 for this day.
+const known = riseAndSet(Date.parse('2026-12-30T00:00+01:00')).map((ms, i) => Math.abs(ms - Date.parse(`2026-12-30T${['09:15', '15:45'][i]}+01:00`)));
+console.assert(known.every(off => off <= MINUTE), 'the sun is off by', known);
+
+// The top of the sky, the sky at the horizon and the ground, at a height of the sun. Between two heights the colours are mixed.
+const LIGHT = [
+  [-12, [4, 7, 22], [18, 28, 70], [6, 9, 22]],
+  [-6, [17, 25, 70], [120, 62, 116], [14, 18, 38]],
+  [0, [48, 76, 142], [240, 120, 60], [34, 38, 52]],
+  [2.5, [66, 106, 176], [250, 176, 104], [38, 62, 60]],
+  [6, [92, 176, 240], [214, 238, 252], [40, 94, 70]],
+];
+function light(high) {
+  const at = LIGHT.findIndex(([h]) => h >= high), b = LIGHT.at(at), a = LIGHT[Math.max(0, at - 1)] ?? b;
+  const part = at < 1 ? 1 : (high - a[0]) / (b[0] - a[0]);
+  return [1, 2, 3].map(i => `rgb(${a[i].map((c, n) => Math.round(c + (b[i][n] - c) * part))})`);
+}
+
+function draw() {
+  const now = Date.now(), midnight = new Date(now).setHours(0, 0, 0, 0), [rise, set] = riseAndSet(midnight);
+  const clock = ms => new Date(ms).toLocaleTimeString(en ? 'en-GB' : 'nb-NO', { hour: '2-digit', minute: '2-digit' });
+  const span = ms => { const m = Math.round(ms / MINUTE); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} ${en ? 'h' : 't'} ${m % 60} min`; };
+  const point = ms => [(ms - midnight) / 86400000 * 320, 110 - height(ms) - 0.833];
+  const line = 'M' + Array.from({ length: 145 }, (_, i) => point(midnight + i * 10 * MINUTE).map(n => n.toFixed(1))).join('L');
+  const up = now >= rise && now < set, high = height(now), [x, y] = point(now), [top, horizon, ground] = light(high);
+  const next = up ? set : now < rise ? rise : riseAndSet(new Date(midnight).setDate(new Date(midnight).getDate() + 1))[0];
+  document.body.style.background = `linear-gradient(${top}, ${horizon} 110px)`;
+  $('top').style.color = high > 4 ? '#0b1c3d' : '#fff'; // dark text once the sky is bright
+  $('ground').setAttribute('fill', ground);
+  $('stars').setAttribute('opacity', Math.min(1, Math.max(0, (-high - 4) / 6)));
+  $('under').setAttribute('d', line);
+  $('over').setAttribute('d', line);
+  for (const id of ['sun', 'glow']) $(id).setAttribute('transform', `translate(${x} ${y})`);
+  $('glow').setAttribute('visibility', up ? 'visible' : 'hidden');
+  $('sun').setAttribute('fill', up ? '#fffbe0' : '#59628c');
+  $('sun').setAttribute('stroke', up ? '#ff9d2e' : '#a9b3dc');
+  $('left').textContent = `${up ? (en ? 'Sunset in' : 'Går ned om') : en ? 'Sunrise in' : 'Står opp om'} ${span(next - now)}`;
+  $('rise').textContent = clock(rise);
+  $('set').textContent = clock(set);
+  $('length').textContent = span(set - rise);
+}
+draw(); setInterval(draw, 30000);
+</script>
+</body>
+</html>

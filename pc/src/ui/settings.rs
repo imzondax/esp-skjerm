@@ -28,7 +28,7 @@ impl App {
         }
 
         ui.horizontal(|ui| {
-            ui.label(bold(tr("Innstillinger", "Settings"), 18.0));
+            ui.label(bold(tr("Innstillinger", "Settings"), 20.0));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.button(tr("Tilbake", "Back")).clicked() {
                     self.show_settings = false;

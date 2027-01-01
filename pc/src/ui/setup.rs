@@ -43,11 +43,11 @@ impl App {
             let port = self.port.map(|i| &self.ports[i]);
             ui.horizontal(|ui| {
                 let no_wifi = self.ssid.is_empty() && self.password.is_empty();
-                let write = ui.add_enabled(port.is_some() && (no_wifi || wifi.is_ok()), egui::Button::new(tr("Skriv firmware", "Write firmware")));
+                let write = ui.add_enabled(port.is_some() && (no_wifi || wifi.is_ok()), self.art.white(theme::Icon::Down, tr("Skriv firmware", "Write firmware")));
                 if let (true, Some(port)) = (write.clicked(), port) {
                     flash::start(self.hub, port.clone(), true, wifi.clone().ok());
                 }
-                let save = ui.add_enabled(port.is_some() && wifi.is_ok(), egui::Button::new(tr("Lagre bare WiFi", "Save only WiFi")));
+                let save = ui.add_enabled(port.is_some() && wifi.is_ok(), self.art.button(theme::Icon::Check, tr("Lagre bare WiFi", "Save only WiFi")));
                 if let (true, Some(port)) = (save.clicked(), port) {
                     flash::start(self.hub, port.clone(), false, wifi.clone().ok());
                 }
@@ -60,7 +60,8 @@ impl App {
         });
         ui.add_space(12.0);
         if let Some(part) = progress.part {
-            ui.add(egui::ProgressBar::new(part).show_percentage());
+            let text = egui::RichText::new(format!("{:.0} %", part * 100.0)).color(theme::TEXT);
+            ui.add(egui::ProgressBar::new(part).fill(egui::Color32::from_gray(0x62)).text(text));
         }
         ui.label(&progress.text);
     }

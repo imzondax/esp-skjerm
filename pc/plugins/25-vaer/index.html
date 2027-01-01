@@ -2,24 +2,23 @@
 <html lang="nb">
 <meta charset="utf-8">
 <style>
+  /* --sky follows the weather and is always dark enough for white text. */
   body { margin: 0; width: 320px; height: 240px; box-sizing: border-box; padding: 6px 8px 8px; display: grid; grid-template: minmax(0, 1fr) 68px 66px / minmax(0, 1fr); gap: 6px;
-         color: #fff; font-family: "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; background: linear-gradient(160deg, #11173a, #090b1a 60%, #0d1436); }
-  .now { min-height: 0; display: flex; align-items: center; gap: 8px; padding: 0 4px; }
-  .now img { flex: none; width: 78px; height: 78px; }
-  .temp { flex: none; font-size: 46px; line-height: 1; font-weight: 700; }
-  .text { flex: 1; min-width: 0; text-align: right; }
+         color: #fff; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; background: var(--sky, #0f0f11); }
+  .now { min-height: 0; display: flex; align-items: center; gap: 6px; padding: 0 4px; }
+  .now img { flex: none; width: 74px; height: 74px; order: 1; }
+  .temp { flex: none; font: 600 70px/70px Bahnschrift, "Segoe UI", sans-serif; letter-spacing: -3px; }
+  .text { flex: 1; min-width: 0; padding-left: 4px; }
   .text div:not(.what) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .place { font-size: 18px; line-height: 21px; font-weight: 600; }
-  .what { font-size: 13px; line-height: 15px; margin-bottom: 1px; color: #c3caf0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-  .more { font-size: 12px; line-height: 14px; color: #979fc6; }
-  .row { display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; text-align: center; border: 1px solid #2f3660; border-radius: 12px;
-         background: linear-gradient(#20264a, #151a33); }
-  .row div { font-size: 14px; line-height: 17px; font-weight: 600; white-space: nowrap; }
+  .place { font-size: 17px; line-height: 20px; font-weight: 600; }
+  .what { font-size: 13px; line-height: 15px; margin-bottom: 1px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .more { font-size: 12px; line-height: 14px; color: #ffffffd0; }
+  .row { display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; text-align: center; border-radius: 14px; background: #0000004d; }
+  .row div { font-size: 15px; line-height: 17px; font-weight: 600; white-space: nowrap; }
   .row img { display: block; margin: -1px auto; width: 30px; height: 30px; }
-  .row .label { font-size: 12px; line-height: 15px; font-weight: 400; color: #aab2d8; }
-  .cold { color: #7db8ff; }
-  .low { font-weight: 400; color: #979fc6; }
-  .empty { grid-row: span 3; place-self: center; font-size: 16px; color: #979fc6; }
+  .row .label { font-size: 12px; line-height: 15px; font-weight: 400; color: #ffffffd0; }
+  .low { font-weight: 400; color: #ffffffb8; }
+  .empty { grid-row: span 3; place-self: center; font-size: 16px; color: #a3a3ab; }
 </style>
 <body>
 <script>
@@ -52,12 +51,20 @@ async function show(d) {
   else forecast(page, d);
   // Swap when the pictures are ready, or the page is shown without them.
   await Promise.allSettled([...page.querySelectorAll('img')].map(img => img.decode()));
+  document.body.style.setProperty('--sky', d.now ? sky(d.now.symbol) : '#0f0f11');
   document.body.replaceChildren(page);
+}
+// The colour of the sky: night, snow, rain, grey or blue.
+function sky(symbol) {
+  if (/_(night|polartwilight)$/.test(symbol)) return '#1b2350';
+  if (/snow|sleet/.test(symbol)) return '#4a6a8c';
+  if (/rain/.test(symbol)) return '#2c4a63';
+  return /^(cloudy|fog)/.test(symbol) ? '#4d5866' : '#1f6fd0';
 }
 function forecast(page, d) {
   const now = add(page, 'now');
   picture(now, d.now.symbol);
-  add(now, d.now.temp < 0 ? 'temp cold' : 'temp', degrees(d.now.temp));
+  add(now, 'temp', degrees(d.now.temp));
   const text = add(now, 'text');
   add(text, 'place', d.place);
   add(text, 'what', describe(d.now.symbol));
@@ -68,14 +75,14 @@ function forecast(page, d) {
     const e = add(hours, '');
     add(e, 'label', new Date(h.time).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }));
     picture(e, h.symbol);
-    add(e, h.temp < 0 ? 'cold' : '', degrees(h.temp));
+    add(e, '', degrees(h.temp));
   }
   const days = add(page, 'row');
   for (const day of d.days) {
     const e = add(days, '');
     add(e, 'label', new Date(`${day.date}T12:00`).toLocaleDateString(locale, { weekday: 'short' }));
     picture(e, day.symbol);
-    const t = add(e, day.max < 0 ? 'cold' : '', degrees(day.max));
+    const t = add(e, '', degrees(day.max));
     add(t, 'low', ` ${degrees(day.min)}`, 'span');
   }
 }

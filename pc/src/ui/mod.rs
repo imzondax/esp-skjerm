@@ -44,7 +44,7 @@ pub struct App {
     pressed: bool,
     show_zones: bool,
     art: theme::Art,
-    _textures: Vec<egui::TextureHandle>,
+    _icons: egui::TextureHandle,
     autostart: bool,
     fps: (Instant, u32),
     // The settings page
@@ -80,7 +80,7 @@ pub fn run(hub: &'static Hub, rt: &tokio::runtime::Runtime) -> eframe::Result {
     };
     let handle = rt.handle().clone();
     let start = move |cc: &eframe::CreationContext<'_>| {
-        let (art, textures) = theme::load(&cc.egui_ctx);
+        let (art, icons) = theme::load(&cc.egui_ctx);
         // egui only redraws on input, so wake it when there is something new to show.
         let ctx = cc.egui_ctx.clone();
         let (mut frame, mut status, mut setup) =
@@ -109,7 +109,7 @@ pub fn run(hub: &'static Hub, rt: &tokio::runtime::Runtime) -> eframe::Result {
             pressed: false,
             show_zones: true,
             art,
-            _textures: textures,
+            _icons: icons,
             autostart: autostart::enabled(autostart::NAME),
             fps: (Instant::now(), 0),
             show_settings: false,
@@ -179,14 +179,11 @@ impl eframe::App for App {
 impl App {
     fn layout(&mut self, ui: &mut egui::Ui) {
         let (art, window, gap) = (self.art, ui.max_rect(), 14.0);
-        ui.painter().image(art.background, window, theme::FULL, egui::Color32::WHITE);
-        let line = egui::Stroke::new(1.0, theme::BORDER);
+        ui.painter().rect_filled(window, 0, theme::BACK);
         let (title, rest) = window.split_top_bottom_at_y(window.top() + 46.0);
         let (middle, bottom) = rest.split_top_bottom_at_y(rest.bottom() - 58.0);
-        ui.painter().hline(window.x_range(), title.bottom(), line);
-        ui.painter().hline(window.x_range(), bottom.top(), line);
 
-        let middle = middle.shrink(gap);
+        let middle = middle.shrink2(egui::vec2(gap, 0.0));
         let (left, rest) = middle.split_left_right_at_x(middle.left() + 262.0);
         let (center, right) = rest.split_left_right_at_x(rest.right() - 288.0);
         let center = center.shrink2(egui::vec2(gap, 0.0));
@@ -198,12 +195,11 @@ impl App {
         };
         self.titlebar(&mut area(ui, "title", title));
         self.sidebar(&mut area(ui, "pages", art.card(ui, left)));
-        let inside = art.card(ui, center);
         if self.show_settings {
-            self.settings(&mut area(ui, "settings", inside));
+            self.settings(&mut area(ui, "settings", art.card(ui, center)));
         } else {
-            self.waves(ui, center);
-            self.stage(&mut area(ui, "stage", inside));
+            stage::dots(ui, center);
+            self.stage(&mut area(ui, "stage", center.shrink(18.0)));
         }
         self.inspector(&mut area(ui, "inspector", art.card(ui, right)));
         self.statusbar(&mut area(ui, "status", bottom.shrink2(egui::vec2(20.0, 0.0))));

@@ -1,0 +1,9 @@
+map.jpg is made by assets/make_map.py from:
+- Coast, lakes and roads: (c) OpenStreetMap contributors, Open Database License (openstreetmap.org/copyright).
+- Heights: Terrain Tiles by Mapzen on AWS, which use Kartverket (CC BY 4.0), ETOPO1 (NOAA), EU-DEM (Copernicus) and others
+  (github.com/tilezen/joerd/blob/master/docs/attribution.md).
+
+Not in this folder, but fetched while the page is shown:
+- Positions: adsb.fi. Routes: adsbdb.com.
+- Photos: airport-data.com and its photographers, or Wikimedia Commons with the photographer and the license on the photo.
+  "Similar plane" is the picture of the article about the type in Wikipedia.

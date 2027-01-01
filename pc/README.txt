@@ -31,15 +31,20 @@ If you move the folder, turn it off and on again.
 When you close the window, you can let the program run in the background. Click the icon by the clock (maybe behind the ^ arrow)
 or start the program again to get the window back. Right-click the icon to quit.
 
-Clock: choose the page 10-clock, and pick a countdown in the list on the right. The page gets a theme to match,
+Clock: choose the page Clock, and pick a countdown in the list on the right. The page gets a theme to match,
 for example Christmas, Easter or 17 May.
 
-Weather: choose the page 25-weather, and search for your city on the right.
+Weather: choose the page Weather, and search for your city on the right.
 
-News: 45-news shows the latest from the Norwegian paper Fædrelandsvennen. Tap one to open it in
+Sun: shows sunrise and sunset in Kristiansand, Norway.
+
+Flights: is a map of the planes within 25 km of the city you picked for the weather. For another place, save
+{"name": "Home", "lat": 58.1, "lon": 7.9} as fly.json in the folder %APPDATA%\ESP-skjerm.
+
+News: shows the latest from the Norwegian paper Fædrelandsvennen. Tap one to open it in
 the browser on the PC, and tap the top for more.
 
-Sports: 50-sports shows the next event for Manchester United, UFC and Formula 1. 55-formula shows all the
+Sports: shows the next event for Manchester United, UFC and Formula 1. The page Formula 1 shows all the
 sessions; tap the screen for the next race weekend. "Update now" is on the right in the window.
 
 Your own pages: press "New page", or import finished plugins under "Settings".

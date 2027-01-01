@@ -20,12 +20,12 @@ Save this as `plugins/60-coffee/index.html`. The page counts cups, shows the CPU
 <meta charset="utf-8">
 <style>
   body { margin: 0; width: 320px; height: 240px; box-sizing: border-box; padding: 12px; display: grid; gap: 10px;
-         grid-template-rows: 1fr 1fr auto; background: linear-gradient(160deg, #11173a, #090b1a 60%, #0d1436);
+         grid-template-rows: 1fr 1fr auto; background: #0f0f11;
          color: #fff; font-family: "Segoe UI", sans-serif; }
-  button { border: 1px solid #2f3660; border-radius: 12px; background: linear-gradient(#20264a, #151a33);
+  button { border: 0; border-radius: 16px; background: #1e1e21;
            color: inherit; font: 600 22px "Segoe UI", sans-serif; }
-  button:active { border-color: #4aa3ff; background: linear-gradient(135deg, #1d4a9c, #4a2f9c); }
-  #cpu { color: #979fc6; font-size: 16px; text-align: center; }
+  button:active { background: #fff; color: #0f0f11; }
+  #cpu { color: #a3a3ab; font-size: 16px; text-align: center; }
 </style>
 
 <!-- A button that only the page itself uses -->
@@ -89,6 +89,7 @@ Read it with `fetch('/api/name')`. The answer is JSON.
 | `/api/media` | `title`, `artist`, `art` (a picture for `img.src`, or `null`), `playing`, `position` and `length` (seconds). The whole answer is `null` when nothing is playing. | twice a second |
 | `/api/clock` | The holiday to count down to: `name`, `greeting`, `theme` and `start` (milliseconds, for `new Date()`). `null` when the user wants no countdown. | twice a second |
 | `/api/weather` | The forecast from MET Norway for the city chosen in the program: `place`, `now` and `hours` (`time` in milliseconds, `temp` in °C, `wind` in m/s, `rain` in mm, `symbol`) and `days` (`date`, `max`, `min`, `symbol`). Only `place` and `error` without a forecast. The symbols are the names of the pictures in `25-vaer/icons`. | when MET has a new one, about every half hour |
+| `/api/flights` | Planes in the air within 50 km: `place`, `lat` and `lon` (rounded to about 1 km) and `planes`, the closest first (`hex`, `name`, `reg`, `type`, `altitude` in metres, `speed` in km/h, `distance` in km, `direction` to look and `track` it flies, in degrees). `error` in place of `planes` without an answer. `null` when the page `35-fly` is not on the display. | every 10 seconds |
 | `/api/news` | `rss`: the news feed from Fædrelandsvennen as text, for `DOMParser`. `null` when it could not be read. | every 10 minutes |
 | `/api/sim` | `lights` in Assetto Corsa: `off`, `low` or `high`. `null` when the game is not running. Needs Custom Shaders Patch and the SimHub app in the game. | ten times a second |
 | `/api/sports` | `events`: a list with `category` (`ManUtd`, `Ufc`, `Formula1`), `title`, `subtitle`, `start_time_utc` and `venue` (may be `null`) | every 45 minutes, can be changed |

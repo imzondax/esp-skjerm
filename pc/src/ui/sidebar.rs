@@ -8,19 +8,25 @@ use super::{
 };
 use crate::{Input, autostart, pages, lang::{tr, trf}};
 
-pub fn icon(id: &str) -> Icon {
-    let icons = [
-        ("klokke", Icon::Clock),
-        ("vaer", Icon::Sun),
-        ("pc", Icon::Monitor),
-        ("media", Icon::Music),
-        ("simrig", Icon::Gamepad),
-        ("nyheter", Icon::Log),
-        ("apper", Icon::Signal),
-        ("sport", Icon::Trophy),
-        ("formel", Icon::Flag),
+/// The picture and colour of a page.
+pub fn look(id: &str) -> (Icon, Color32) {
+    let looks = [
+        ("klokke", Icon::Clock, 0xD9501F),
+        ("sol", Icon::Sun, 0xB87400),
+        ("vaer", Icon::Cloud, 0x1F6FD0),
+        ("pc", Icon::Monitor, 0x0B8A6C),
+        ("media", Icon::Music, 0xDB2B62),
+        ("fly", Icon::Plane, 0x2B7FA8),
+        ("simrig", Icon::Gamepad, 0x6B4DE0),
+        ("nyheter", Icon::Log, 0xC2372A),
+        ("apper", Icon::Signal, 0x4F7F35),
+        ("sport", Icon::Trophy, 0x1B8746),
+        ("formel", Icon::Flag, 0xD00600),
+        ("plex", Icon::Play, 0xA87400),
     ];
-    icons.iter().find(|(name, _)| id.contains(name)).map_or(Icon::Page, |(_, icon)| *icon)
+    let (icon, rgb) = looks.iter().find(|(name, ..)| id.contains(name)).map_or((Icon::Page, 0x5A5A62), |(_, icon, rgb)| (*icon, *rgb));
+    let [_, r, g, b] = u32::to_be_bytes(rgb);
+    (icon, Color32::from_rgb(r, g, b))
 }
 
 impl App {
@@ -58,32 +64,36 @@ impl App {
     pub fn sidebar(&mut self, ui: &mut egui::Ui) {
         let art = self.art;
         ui.horizontal(|ui| {
-            ui.add(art.icon(Icon::Layers, 24.0));
-            ui.add_space(6.0);
-            ui.label(bold(tr("Sider", "Pages"), 16.0));
+            ui.label(bold(tr("Sider", "Pages"), 20.0));
         });
         ui.add_space(4.0);
         let shown: Vec<usize> =
             (0..self.config.pages.len()).filter(|i| self.status.found.contains(&self.config.pages[*i].id)).collect();
         let mut swap = None;
-        let room = ui.available_height() - 170.0;
+        let room = ui.available_height() - 124.0;
         egui::ScrollArea::vertical().max_height(room).show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 4.0;
             for (n, &i) in shown.iter().enumerate() {
                 let page = &mut self.config.pages[i];
                 ui.horizontal(|ui| {
-                    ui.set_min_height(38.0);
+                    ui.set_min_height(36.0);
                     ui.checkbox(&mut page.enabled, "").on_hover_text(tr("Med i rotasjon og sveip", "Part of the rotation and swiping"));
-                    let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 38.0), Sense::hover());
+                    let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::hover());
                     let active = page.id == self.status.active;
-                    if active {
-                        art.glow(ui, row);
+                    let hovered = ui.rect_contains_pointer(row);
+                    if active || hovered {
+                        ui.painter().rect_filled(row, 12, if active { theme::BORDER } else { theme::PILL.gamma_multiply(0.5) });
                     }
                     let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(row).layout(Layout::right_to_left(Align::Center)));
                     ui.add_space(4.0);
                     ui.spacing_mut().item_spacing.x = 5.0;
                     ui.spacing_mut().button_padding.x = 7.0;
+                    // Always on the page that is shown, so they can be reached without a mouse.
                     let mut arrow = |icon, name, on: bool| {
-                        let button = egui::Button::image(art.icon(icon, 14.0).alt_text(name)).min_size(vec2(28.0, 28.0));
+                        if !active && !hovered {
+                            return false;
+                        }
+                        let button = egui::Button::image(art.icon(icon, 14.0).alt_text(name)).min_size(vec2(26.0, 26.0)).corner_radius(8);
                         ui.add_enabled(on, button).on_hover_text(name).clicked()
                     };
                     if arrow(Icon::Down, tr("Flytt ned", "Move down"), n + 1 < shown.len()) {
@@ -93,7 +103,11 @@ impl App {
                         swap = Some((i, shown[n - 1]));
                     }
                     let color = if active { Color32::WHITE } else if page.enabled { theme::TEXT } else { theme::MUTED };
-                    let content = (art.icon(icon(&page.id), 22.0), RichText::new(pages::title(&page.id)).color(color), egui::Atom::grow());
+                    let (icon, back) = look(&page.id);
+                    let square = egui::Rect::from_min_size(row.left_center() + vec2(5.0, -14.0), egui::Vec2::splat(28.0));
+                    art.tile(&ui, square, icon, if page.enabled { back } else { theme::PILL });
+                    // Room for the square, which is already painted.
+                    let content = (art.icon(icon, 33.0).tint(Color32::TRANSPARENT), RichText::new(pages::title(&page.id)).color(color), egui::Atom::grow());
                     let item = egui::Button::new(content).fill(Color32::TRANSPARENT).stroke(egui::Stroke::NONE);
                     let size = ui.available_size();
                     if ui.add(item.min_size(size).truncate()).clicked() {
